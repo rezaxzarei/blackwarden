@@ -804,6 +804,362 @@ def _check_firmware_eol(p: CanonicalBmcPosture, device_id: UUID) -> SecurityFind
     return None
 
 
+# ---------------------------------------------------------------------------
+# Storage & SAN Domain Rules (Domain B: NetApp, Pure, Brocade, Seagate, IBM, Dell, HPE, Huawei)
+# ---------------------------------------------------------------------------
+
+
+def _check_storage_immutable_snapshots(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    st = p.storage_security
+    if st is not None and st.immutable_snapshots_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="STOR-001",
+            title="Anti-Ransomware Immutable Snapshots Disabled",
+            severity=Severity.CRITICAL,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"immutable_snapshots_enabled": False},
+            impact=(
+                "Without WORM/immutable snapshot protection (e.g., Pure SafeMode, NetApp SnapLock, "
+                "IBM Safeguarded Copy), compromised storage credentials can permanently eradicate backups."
+            ),
+            remediation="Enable immutable snapshots with locked retention policies on all critical storage volumes.",
+            compliance=["NIST-800-53:CP-9", "NIST-800-53:SI-7", "CIS-Controls:11.4"],
+        )
+    return None
+
+
+def _check_storage_multi_admin_verification(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    st = p.storage_security
+    if st is not None and st.multi_admin_verification_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="STOR-002",
+            title="Storage Multi-Admin Verification (Four-Eyes) Disabled",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"multi_admin_verification_enabled": False},
+            impact="A single compromised or rogue storage admin can destroy volumes, snapshots, or encryption keys.",
+            remediation="Enable Multi-Admin Verification (MAV) / Four-Eyes approval for destructive storage operations.",
+            compliance=["NIST-800-53:AC-5", "CIS-Controls:6.8"],
+        )
+    return None
+
+
+def _check_storage_encryption_kmip(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    st = p.storage_security
+    if st is None:
+        return None
+    if st.data_at_rest_encryption_enabled is False or st.external_kmip_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="STOR-003",
+            title="Storage Data-at-Rest Encryption or External KMIP Not Enforced",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "data_at_rest_encryption_enabled": st.data_at_rest_encryption_enabled,
+                "external_kmip_enabled": st.external_kmip_enabled,
+            },
+            impact="Unencrypted drives or onboard-only keys risk data exposure during RMA or physical theft.",
+            remediation="Enforce FIPS-validated SED/AES-256 data-at-rest encryption backed by an external KMIP key manager.",
+            compliance=["NIST-800-53:SC-28", "PCI-DSS:3.5"],
+        )
+    return None
+
+
+def _check_san_zoning_dhchap(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    st = p.storage_security
+    if st is None:
+        return None
+    if st.san_zoning_strict_enforced is False or st.fc_dh_chap_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="STOR-004",
+            title="Fibre Channel SAN Strict Zoning or DH-CHAP Authentication Disabled",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "san_zoning_strict_enforced": st.san_zoning_strict_enforced,
+                "fc_dh_chap_enabled": st.fc_dh_chap_enabled,
+            },
+            impact="Permissive default SAN zoning or unauthenticated FC links allow unauthorized WWN spoofing and LUN access.",
+            remediation="Enforce single-initiator strict WWN zoning, default-zone no-access, and FC DH-CHAP authentication.",
+            compliance=["NIST-800-53:AC-3", "NIST-800-53:IA-3"],
+        )
+    return None
+
+
+def _check_storage_sp_and_physical_ports(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    st = p.storage_security
+    if st is None:
+        return None
+    if st.oob_sp_isolated is False or st.manufacturing_or_usb_port_disabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="STOR-005",
+            title="Storage Service Processor Not Isolated or Service USB Port Exposed",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "oob_sp_isolated": st.oob_sp_isolated,
+                "manufacturing_or_usb_port_disabled": st.manufacturing_or_usb_port_disabled,
+            },
+            impact="Exposed storage SP/BMC interfaces or manufacturing/USB ports enable out-of-band controller takeover.",
+            remediation="Isolate storage SP/BMC ports onto a firewalled OOB VLAN and disable manufacturing/USB service ports.",
+            compliance=["NIST-800-53:SC-7", "NIST-800-53:PE-3"],
+        )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Core Network Switching & Routing Rules (Domain C: Cisco, Arista, Juniper, Nokia, Huawei, Extreme)
+# ---------------------------------------------------------------------------
+
+
+def _check_network_copp_cpm_filter(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    net = p.network_control_plane
+    if net is not None and net.copp_or_cpm_filter_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="NET-001",
+            title="Control Plane Policing (CoPP / CPM / lo0 Filter) Disabled",
+            severity=Severity.CRITICAL,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"copp_or_cpm_filter_enabled": False},
+            impact="Unprotected switch/router CPUs are vulnerable to control-plane DoS and unauthorized management probing.",
+            remediation="Apply strict CoPP, CPM filters (Nokia), or loopback lo0 input filters (Juniper) allowing only trusted management subnets.",
+            compliance=["NIST-800-53:SC-5", "CIS-Controls:12.2", "DISA-STIG:NET-001"],
+        )
+    return None
+
+
+def _check_network_mgmt_vrf(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    net = p.network_control_plane
+    if net is not None and net.dedicated_mgmt_vrf_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="NET-002",
+            title="Network Device Management Plane Not Isolated in Dedicated VRF",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"dedicated_mgmt_vrf_enabled": False},
+            impact="Sharing the global/data routing table with SSH/NETCONF/gNMI exposes control plane APIs to tenant traffic.",
+            remediation="Bind management interfaces and SSH/NETCONF/gNMI daemons exclusively to a dedicated management VRF.",
+            compliance=["NIST-800-53:SC-7", "CIS-Controls:12.2"],
+        )
+    return None
+
+
+def _check_network_routing_auth(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    net = p.network_control_plane
+    if net is None:
+        return None
+    if net.routing_auth_bgp_enabled is False or net.routing_auth_igp_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="NET-003",
+            title="Routing Protocol Cryptographic Authentication Missing (BGP/IGP)",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "routing_auth_bgp_enabled": net.routing_auth_bgp_enabled,
+                "routing_auth_igp_enabled": net.routing_auth_igp_enabled,
+            },
+            impact="Unauthenticated BGP/OSPF/IS-IS sessions allow route hijacking and blackholing on the physical fabric.",
+            remediation="Enable TCP-AO/keychain authentication on BGP peers (with GTSM) and cryptographic keychains on OSPF/IS-IS.",
+            compliance=["NIST-800-53:SC-8", "DISA-STIG:NET-RTR-003"],
+        )
+    return None
+
+
+def _check_network_gnmi_netconf_security(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    net = p.network_control_plane
+    if net is None:
+        return None
+    if net.gnmi_mtls_enforced is False or net.netconf_strict_ssh_or_nacm_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="NET-004",
+            title="Model-Driven Management (gNMI mTLS / NETCONF NACM) Not Hardened",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "gnmi_mtls_enforced": net.gnmi_mtls_enforced,
+                "netconf_strict_ssh_or_nacm_enabled": net.netconf_strict_ssh_or_nacm_enabled,
+            },
+            impact="Unencrypted gNMI or unrestricted NETCONF write privileges enable silent configuration tampering.",
+            remediation="Enforce mutual TLS (mTLS) profiles on gNMI and least-privilege YANG NACM / SSHv2 strict ciphers on NETCONF.",
+            compliance=["NIST-800-53:AC-3", "NIST-800-53:SC-8"],
+        )
+    return None
+
+
+def _check_network_ntp_auth_and_discovery(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    net = p.network_control_plane
+    if net is None:
+        return None
+    if net.ntp_symmetric_auth_enabled is False or net.cdp_or_lldp_exposed_on_untrusted is True:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="NET-005",
+            title="Unauthenticated NTP or Exposed Layer-2 Discovery (CDP/LLDP)",
+            severity=Severity.MEDIUM,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "ntp_symmetric_auth_enabled": net.ntp_symmetric_auth_enabled,
+                "cdp_or_lldp_exposed_on_untrusted": net.cdp_or_lldp_exposed_on_untrusted,
+            },
+            impact="Spoofed NTP shifts audit timelines and exposed CDP/LLDP leaks hardware model, OS version, and management IPs.",
+            remediation="Enable NTP symmetric cryptographic authentication and disable CDP/LLDP on untrusted edge ports.",
+            compliance=["NIST-800-53:AU-8", "CIS-Controls:4.8"],
+        )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Security Appliances & Hardware ADC Rules (Domain D: Fortinet, Palo Alto, Check Point, F5)
+# ---------------------------------------------------------------------------
+
+
+def _check_appliance_mgmt_dataplane_isolation(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    app = p.appliance_security
+    if app is not None and app.mgmt_isolated_from_dataplane is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="SEC-001",
+            title="Appliance Management Plane Exposed on Data-Plane / External Interface",
+            severity=Severity.CRITICAL,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"mgmt_isolated_from_dataplane": False},
+            impact=(
+                "Exposing TMUI/iControl REST on Self-IPs, FortiOS allowaccess on WAN, or Gaia Portal on external "
+                "interfaces is the #1 root cause of critical NGFW/ADC zero-day compromises."
+            ),
+            remediation="Enforce Self-IP Port Lockdown (Allow None), disable WAN allowaccess, and bind management strictly to OOB interfaces.",
+            compliance=["NIST-800-53:SC-7", "CIS-Controls:12.2", "DISA-STIG:NDM-001"],
+        )
+    return None
+
+
+def _check_appliance_trusted_hosts(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    app = p.appliance_security
+    if app is not None and app.trusted_host_acls_configured is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="SEC-002",
+            title="Management Trusted Host / Permitted IP Allowlist Not Configured",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"trusted_host_acls_configured": False},
+            impact="Any host on adjacent subnets can target admin portals and REST APIs for credential stuffing or exploit delivery.",
+            remediation="Configure explicit Trusted Hosts (FortiOS), Permitted IPs (PAN-OS), Trusted Clients (Gaia), or iControl REST ACLs.",
+            compliance=["NIST-800-53:AC-17", "CIS-Controls:4.4"],
+        )
+    return None
+
+
+def _check_appliance_ha_encryption(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    app = p.appliance_security
+    if app is not None and app.ha_sync_encrypted is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="SEC-003",
+            title="High-Availability (HA) Control / Config Sync Link Unencrypted",
+            severity=Severity.HIGH,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"ha_sync_encrypted": False},
+            impact="Unencrypted HA heartbeat/sync traffic leaks session tables, VPN keys, and firewall policies.",
+            remediation="Enable AES/TLS encryption and authentication on all HA control, config-sync, and state-sync links.",
+            compliance=["NIST-800-53:SC-8"],
+        )
+    return None
+
+
+def _check_appliance_fips_and_lockdown(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    app = p.appliance_security
+    if app is None:
+        return None
+    if app.fips_or_cc_mode_enabled is False or app.appliance_lockdown_mode_enabled is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="SEC-004",
+            title="Appliance FIPS/CC Crypto Mode or Lockdown Mode Disabled",
+            severity=Severity.MEDIUM,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={
+                "fips_or_cc_mode_enabled": app.fips_or_cc_mode_enabled,
+                "appliance_lockdown_mode_enabled": app.appliance_lockdown_mode_enabled,
+            },
+            impact="Unrestricted root shell access (non-Appliance Mode) or non-FIPS crypto weakens high-assurance compliance.",
+            remediation="Enable FIPS-CC / strong-crypto mode and Appliance Mode (F5) / Zero-Trust Restricted Mode where supported.",
+            compliance=["NIST-800-53:SC-13", "DISA-STIG:NDM-004"],
+        )
+    return None
+
+
+def _check_appliance_physical_lcd_usb(
+    p: CanonicalBmcPosture, device_id: UUID
+) -> SecurityFindingContract | None:
+    app = p.appliance_security
+    if app is not None and app.physical_lcd_or_usb_locked is False:
+        return _finding(
+            posture=p,
+            device_id=device_id,
+            rule_id="SEC-005",
+            title="Physical Front-Panel LCD or Local USB Service Port Unlocked",
+            severity=Severity.MEDIUM,
+            detection_method=DetectionMethod.DETERMINISTIC_RULE,
+            evidence={"physical_lcd_or_usb_locked": False},
+            impact="Unlocked front-panel LCD menus (e.g., F5 rSeries) or USB ports allow physical walk-up tampering in shared colocation racks.",
+            remediation="Enable Secure LCD mode via F5OS RESTCONF and lock/disable unused local USB/console interfaces.",
+            compliance=["NIST-800-53:PE-3"],
+        )
+    return None
+
+
 DEFAULT_POLICY_RULES: tuple[PolicyRule, ...] = (
     PolicyRule(
         "BMC-AUTH-001",
@@ -895,6 +1251,76 @@ DEFAULT_POLICY_RULES: tuple[PolicyRule, ...] = (
     ),
     PolicyRule("BMC-OPS-002", "firmware", "NTP Sync Disabled", _check_ntp_sync),
     PolicyRule("BMC-FW-001", "firmware", "End-of-Life Firmware/Hardware", _check_firmware_eol),
+    # Domain B: Storage & SAN (5 rules)
+    PolicyRule(
+        "STOR-001",
+        "ring_minus_3",
+        "Immutable Snapshots Disabled",
+        _check_storage_immutable_snapshots,
+    ),
+    PolicyRule(
+        "STOR-002",
+        "authentication",
+        "Multi-Admin Verification Disabled",
+        _check_storage_multi_admin_verification,
+    ),
+    PolicyRule(
+        "STOR-003",
+        "cryptography",
+        "Storage Encryption/KMIP Missing",
+        _check_storage_encryption_kmip,
+    ),
+    PolicyRule(
+        "STOR-004", "network_exposure", "FC SAN Zoning/DH-CHAP Weak", _check_san_zoning_dhchap
+    ),
+    PolicyRule(
+        "STOR-005",
+        "ring_minus_3",
+        "Storage SP/Physical Port Exposed",
+        _check_storage_sp_and_physical_ports,
+    ),
+    # Domain C: Core Network Switching & Routing (5 rules)
+    PolicyRule(
+        "NET-001", "network_exposure", "CoPP/CPM Filter Disabled", _check_network_copp_cpm_filter
+    ),
+    PolicyRule(
+        "NET-002", "network_exposure", "Dedicated Mgmt VRF Missing", _check_network_mgmt_vrf
+    ),
+    PolicyRule("NET-003", "cryptography", "Routing Auth Missing", _check_network_routing_auth),
+    PolicyRule(
+        "NET-004",
+        "cryptography",
+        "gNMI mTLS / NETCONF NACM Weak",
+        _check_network_gnmi_netconf_security,
+    ),
+    PolicyRule(
+        "NET-005",
+        "network_exposure",
+        "NTP Auth Off or CDP/LLDP Exposed",
+        _check_network_ntp_auth_and_discovery,
+    ),
+    # Domain D: Security Appliances & Hardware ADCs (5 rules)
+    PolicyRule(
+        "SEC-001",
+        "network_exposure",
+        "Mgmt Plane Exposed on Data Plane",
+        _check_appliance_mgmt_dataplane_isolation,
+    ),
+    PolicyRule(
+        "SEC-002",
+        "authentication",
+        "Trusted Host ACLs Missing",
+        _check_appliance_trusted_hosts,
+    ),
+    PolicyRule(
+        "SEC-003", "cryptography", "HA Sync Link Unencrypted", _check_appliance_ha_encryption
+    ),
+    PolicyRule(
+        "SEC-004", "ring_minus_3", "FIPS/Appliance Lockdown Off", _check_appliance_fips_and_lockdown
+    ),
+    PolicyRule(
+        "SEC-005", "ring_minus_3", "Physical LCD/USB Unlocked", _check_appliance_physical_lcd_usb
+    ),
 )
 
 

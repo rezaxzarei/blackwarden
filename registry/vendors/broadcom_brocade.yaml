@@ -1,0 +1,42 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: broadcom-brocade-fos
+    manufacturer: "Broadcom"
+    vendor: broadcom_brocade
+    asset_domain: storage_san
+    product_family: "Brocade Fibre Channel SAN Switches (Fabric OS)"
+    hardware_generation: "Gen 6 / Gen 7 (G620 / G720 / X7)"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Broadcom Brocade Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.broadcom.com/web/ecx/security-advisory"
+        cpe_prefix: "cpe:2.3:o:broadcom:fabric_os"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=9.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - fos_rest_api_rbac
+          - fc_san_strict_zoning
+          - fc_dh_chap_auth
+          - ipfilter_mgmt_acls
+          - tls_syslog_6514
+          - ntp_symmetric_auth
+          - snmp_v3_aes256_sha512
+        known_limitations:
+          - "Active FOS REST / SANnav proxy read-only collector ships in Phase C."
+        supported_assessment_checks:
+          - storage_san_zoning_and_dhchap
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - snmp_v3_auth_priv
+          - remote_syslog_and_ntp

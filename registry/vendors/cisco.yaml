@@ -1,0 +1,142 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: cisco-ucs-cimc
+    manufacturer: "Cisco"
+    vendor: cisco
+    asset_domain: compute_bmc
+    product_family: "Cisco UCS C-Series (CIMC)"
+    hardware_generation: "UCS M6/M7"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "Cisco Security Advisories (CSAF/OpenVuln)"
+        feed_type: "vendor_csaf"
+        reference_url: "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+        cpe_prefix: "cpe:2.3:o:cisco:integrated_management_controller"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=4.2"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - redfish_v1_cimc
+          - tls_1_2_and_1_3
+          - ip_blocking_and_lockout
+          - hardware_trust_anchor_module
+        known_limitations:
+          - "Requires Phase B Cisco CIMC Redfish OEM extractor for full tamper/ACT2 telemetry."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - ipmi_over_lan_exposure
+          - remote_syslog_and_ntp
+
+  - profile_id: cisco-catalyst-iosxe
+    manufacturer: "Cisco"
+    vendor: cisco
+    asset_domain: network_fabric
+    product_family: "Cisco Catalyst (IOS-XE)"
+    hardware_generation: "Catalyst 9000 Series"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Cisco Security Advisories (CSAF/OpenVuln)"
+        feed_type: "vendor_csaf"
+        reference_url: "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+        cpe_prefix: "cpe:2.3:o:cisco:ios_xe"
+    firmware_branches:
+      - firmware_range: ">=17.6"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - restconf_yang
+          - gnmi_openconfig
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - control_plane_policing
+          - mgmt_vrf_isolation
+          - aaa_tacacs_command_auth
+          - trust_anchor_secure_boot
+        known_limitations:
+          - "Active read-only YANG collection ships in Phase D; passive TLS/SSH probe available now."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - routing_protocol_auth
+          - ssh_crypto_posture
+          - snmp_v3_auth_priv
+
+  - profile_id: cisco-nexus-nxos
+    manufacturer: "Cisco"
+    vendor: cisco
+    asset_domain: network_fabric
+    product_family: "Cisco Nexus (NX-OS)"
+    hardware_generation: "Nexus 9000 Series"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Cisco Security Advisories (CSAF/OpenVuln)"
+        feed_type: "vendor_csaf"
+        reference_url: "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+        cpe_prefix: "cpe:2.3:o:cisco:nx-os"
+    firmware_branches:
+      - firmware_range: ">=10.2"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - gnmi_openconfig
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - control_plane_policing
+          - management_vrf
+          - fips_mode
+          - macsec
+        known_limitations:
+          - "Active NX-API/gNMI collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - routing_protocol_auth
+          - ssh_crypto_posture
+
+  - profile_id: cisco-secure-firewall-ftd
+    manufacturer: "Cisco"
+    vendor: cisco
+    asset_domain: security_adc
+    product_family: "Cisco Secure Firewall (FTD)"
+    hardware_generation: "Firepower / Secure Firewall 3100-4200"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Cisco Security Advisories (CSAF/OpenVuln)"
+        feed_type: "vendor_csaf"
+        reference_url: "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+        cpe_prefix: "cpe:2.3:a:cisco:firepower_threat_defense"
+    firmware_branches:
+      - firmware_range: ">=7.2"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - mgmt_dataplane_isolation
+          - fips_cc_mode
+          - encrypted_ha_failover
+        known_limitations:
+          - "Read-only FDM/FMC REST audit ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_ha_encryption
+          - tls_protocol_and_cert

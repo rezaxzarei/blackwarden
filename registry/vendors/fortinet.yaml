@@ -1,0 +1,41 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: fortinet-fortigate-fortios
+    manufacturer: "Fortinet"
+    vendor: fortinet
+    asset_domain: security_adc
+    product_family: "FortiGate NGFW (FortiOS)"
+    hardware_generation: "FortiGate F / G Series"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "FortiGuard PSIRT Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.fortiguard.com/psirt"
+        cpe_prefix: "cpe:2.3:o:fortinet:fortios"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=7.2"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - admin_trusted_hosts
+          - wan_allowaccess_lockdown
+          - fortitoken_and_saml_mfa
+          - strong_crypto_and_fips_cc
+          - encrypted_ha_heartbeat
+        known_limitations:
+          - "Active FortiOS REST API read-only collection ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_trusted_hosts
+          - appliance_ha_encryption
+          - appliance_fips_mode
+          - tls_protocol_and_cert
+          - remote_syslog_and_ntp

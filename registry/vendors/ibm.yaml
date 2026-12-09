@@ -1,0 +1,96 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: ibm-power-ebmc
+    manufacturer: "IBM"
+    vendor: ibm
+    asset_domain: compute_bmc
+    product_family: "IBM Power Systems (eBMC / OpenBMC)"
+    hardware_generation: "Power10 / Power11 eBMC"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "IBM PSIRT Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.ibm.com/support/pages/ibm-security-bulletins"
+        cpe_prefix: "cpe:2.3:o:ibm:power_ebmc_firmware"
+    firmware_branches:
+      - firmware_range: ">=1010.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - redfish_openbmc_stack
+          - ipmi_disable_policy
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "Requires Phase B IBM eBMC/HMC OEM extractor."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - ipmi_over_lan_exposure
+
+  - profile_id: ibm-power-hmc
+    manufacturer: "IBM"
+    vendor: ibm
+    asset_domain: compute_bmc
+    product_family: "IBM Hardware Management Console (HMC)"
+    hardware_generation: "HMC V10"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "IBM PSIRT Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.ibm.com/support/pages/ibm-security-bulletins"
+        cpe_prefix: "cpe:2.3:o:ibm:hardware_management_console"
+    firmware_branches:
+      - firmware_range: ">=10.1"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - nist_sp_800_131a_mode
+          - powersc_compliance_profiles
+          - chhmc_firewall_restrictions
+        known_limitations:
+          - "Active HMC REST read-only collection ships in Phase B."
+        supported_assessment_checks:
+          - tls_protocol_and_cert
+          - auth_accounts_and_lockout
+
+  - profile_id: ibm-flashsystem
+    manufacturer: "IBM"
+    vendor: ibm
+    asset_domain: storage_san
+    product_family: "IBM FlashSystem (Storage Virtualize)"
+    hardware_generation: "FlashSystem 5200 / 7300 / 9500"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "IBM PSIRT Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.ibm.com/support/pages/ibm-security-bulletins"
+        cpe_prefix: "cpe:2.3:o:ibm:spectrum_virtualize"
+    firmware_branches:
+      - firmware_range: ">=8.5"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - safeguarded_copy_immutability
+          - token_based_rest_auth
+          - kmip_encryption
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "Active Storage Virtualize REST read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - tls_protocol_and_cert

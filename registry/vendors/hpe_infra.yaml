@@ -1,0 +1,65 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: hpe-alletra-storage
+    manufacturer: "Hewlett Packard Enterprise"
+    vendor: hpe_infra
+    asset_domain: storage_san
+    product_family: "HPE Alletra / Primera Storage"
+    hardware_generation: "Alletra 6000 / 9000 / MP"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "HPE Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.hpe.com/hpesc/public/home/securityBulletins"
+        cpe_prefix: "cpe:2.3:o:hpe:alletra_os"
+    firmware_branches:
+      - firmware_range: ">=9.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - immutable_virtual_lock_snapshots
+          - fips_140_2_encryption
+          - external_kmip_support
+        known_limitations:
+          - "Active Alletra WSAPI/REST read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - tls_protocol_and_cert
+
+  - profile_id: hpe-aruba-aoscx
+    manufacturer: "Hewlett Packard Enterprise"
+    vendor: hpe_infra
+    asset_domain: network_fabric
+    product_family: "HPE Aruba Networking (AOS-CX)"
+    hardware_generation: "CX 6300 / 8325 / 10000"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "HPE Aruba Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.arubanetworks.com/support-services/security-bulletins/"
+        cpe_prefix: "cpe:2.3:o:arubanetworks:aos-cx"
+    firmware_branches:
+      - firmware_range: ">=10.10"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - restconf_yang
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - control_plane_policing
+          - mgmt_vrf_isolation
+          - macsec_and_dot1x
+          - rest_api_rbac
+        known_limitations:
+          - "Active AOS-CX REST/RESTCONF collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - ssh_crypto_posture

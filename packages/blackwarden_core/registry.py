@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from blackwarden_core.enums import (
+    AssetDomain,
     CompatibilityTier,
     TransportProtocol,
     VendorType,
@@ -32,7 +33,7 @@ class AdvisoryFeedSource(BaseModel):
 
 
 class FirmwareBranchProfile(BaseModel):
-    """Capabilities and lifecycle metadata for a specific firmware train/range."""
+    """Capabilities and lifecycle metadata for a specific firmware/OS train."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -56,6 +57,7 @@ class VendorHardwareProfile(BaseModel):
     profile_id: str = Field(..., min_length=3, max_length=128)
     manufacturer: str = Field(..., min_length=1, max_length=128)
     vendor: VendorType
+    asset_domain: AssetDomain = AssetDomain.COMPUTE_BMC
     product_family: str = Field(..., min_length=1, max_length=128)
     hardware_generation: str = Field(..., min_length=1, max_length=64)
     default_compatibility_tier: CompatibilityTier
@@ -68,7 +70,7 @@ class VendorRegistryDocument(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    registry_schema_version: str = Field(default="1.0.0")
+    registry_schema_version: str = Field(default="2.0.0")
     profiles: list[VendorHardwareProfile] = Field(..., min_length=1)
 
 
@@ -149,6 +151,14 @@ class CompatibilityRegistry:
     def get(self, profile_id: str) -> VendorHardwareProfile | None:
         """Look up a hardware profile by unique profile_id."""
         return self._profiles.get(profile_id)
+
+    def list_by_domain(self, domain: AssetDomain) -> list[VendorHardwareProfile]:
+        """Return all hardware profiles belonging to a specific infrastructure domain."""
+        return [p for p in self._profiles.values() if p.asset_domain == domain]
+
+    def list_manufacturers(self) -> list[str]:
+        """Return sorted unique manufacturer names represented in the registry."""
+        return sorted({p.manufacturer for p in self._profiles.values()})
 
     def match(
         self,

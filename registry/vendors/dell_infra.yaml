@@ -1,0 +1,65 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: dell-powerstore
+    manufacturer: "Dell Technologies"
+    vendor: dell_infra
+    asset_domain: storage_san
+    product_family: "Dell PowerStore All-Flash Storage"
+    hardware_generation: "PowerStoreOS 3.x / 4.x"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Dell Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.dell.com/support/security/en-us"
+        cpe_prefix: "cpe:2.3:o:dell:powerstoreos"
+    firmware_branches:
+      - firmware_range: ">=3.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - secure_snapshots_immutability
+          - data_at_rest_encryption_kmip
+          - fips_140_2_mode
+          - multi_factor_auth_sso
+        known_limitations:
+          - "Active PowerStore REST read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - tls_protocol_and_cert
+
+  - profile_id: dell-powerswitch-os10
+    manufacturer: "Dell Technologies"
+    vendor: dell_infra
+    asset_domain: network_fabric
+    product_family: "Dell PowerSwitch (SmartFabric OS10)"
+    hardware_generation: "S4100 / S5200 / Z9432F"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Dell Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.dell.com/support/security/en-us"
+        cpe_prefix: "cpe:2.3:o:dell:smartfabric_os10"
+    firmware_branches:
+      - firmware_range: ">=10.5"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - restconf_yang
+          - netconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - control_plane_policing
+          - mgmt_vrf_isolation
+          - fips_crypto_mode
+        known_limitations:
+          - "Active RESTCONF/NETCONF read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - ssh_crypto_posture

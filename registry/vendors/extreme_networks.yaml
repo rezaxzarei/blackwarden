@@ -1,0 +1,67 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: extreme-switch-engine-exos
+    manufacturer: "Extreme Networks"
+    vendor: extreme_networks
+    asset_domain: network_fabric
+    product_family: "Extreme Switch Engine (EXOS)"
+    hardware_generation: "Universal 5320 / 5520 / 5720"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Extreme Networks Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.extremenetworks.com/security"
+        cpe_prefix: "cpe:2.3:o:extremenetworks:extremexos"
+    firmware_branches:
+      - firmware_range: ">=32.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - restconf_yang
+          - netconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - restconf_https_tls
+          - management_access_rules
+          - cpu_dos_rate_limiting
+          - aaa_tacacs_radius
+        known_limitations:
+          - "Active RESTCONF/NETCONF read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - snmp_v3_auth_priv
+
+  - profile_id: extreme-fabric-engine-voss
+    manufacturer: "Extreme Networks"
+    vendor: extreme_networks
+    asset_domain: network_fabric
+    product_family: "Extreme Fabric Engine (VOSS / SPB)"
+    hardware_generation: "Universal 5520 / 7520 / VSP"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Extreme Networks Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.extremenetworks.com/security"
+        cpe_prefix: "cpe:2.3:o:extremenetworks:voss"
+    firmware_branches:
+      - firmware_range: ">=8.10"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - restconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - restconf_https_tls
+          - mgmt_vrf_and_acls
+          - spb_fabric_encryption
+        known_limitations:
+          - "Active Fabric Engine RESTCONF read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - tls_protocol_and_cert

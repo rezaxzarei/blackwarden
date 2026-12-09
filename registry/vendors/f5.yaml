@@ -1,0 +1,74 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: f5-bigip-tmos
+    manufacturer: "F5"
+    vendor: f5
+    asset_domain: security_adc
+    product_family: "F5 BIG-IP Hardware ADC (TMOS)"
+    hardware_generation: "BIG-IP iSeries / TMOS 17.x"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "F5 Security Advisories (MyF5)"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://my.f5.com/manage/s/article/K4602"
+        cpe_prefix: "cpe:2.3:a:f5:big-ip_local_traffic_manager"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=17.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - self_ip_port_lockdown_allow_none
+          - appliance_mode_stig
+          - icontrol_rest_token_rbac
+          - remote_aaa_mfa
+          - encrypted_config_sync
+        known_limitations:
+          - "Active iControl REST read-only collection ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_trusted_hosts
+          - appliance_lockdown_and_lcd
+          - appliance_ha_encryption
+          - tls_protocol_and_cert
+
+  - profile_id: f5-f5os-rseries-velos
+    manufacturer: "F5"
+    vendor: f5
+    asset_domain: security_adc
+    product_family: "F5 rSeries / VELOS Hardware Platform (F5OS)"
+    hardware_generation: "F5OS-A / F5OS-C 1.5+"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "F5 Security Advisories (MyF5)"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://my.f5.com/manage/s/article/K4602"
+        cpe_prefix: "cpe:2.3:o:f5:f5os-a"
+    firmware_branches:
+      - firmware_range: ">=1.5"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - restconf_yang
+          - netconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - secure_lcd_front_panel_mode
+          - openconfig_restconf_rbac
+          - mgmt_port_acl_isolation
+          - tenant_appliance_mode
+        known_limitations:
+          - "Active F5OS RESTCONF read-only collection ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_lockdown_and_lcd
+          - tls_protocol_and_cert

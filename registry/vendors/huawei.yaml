@@ -1,0 +1,101 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: huawei-fusionserver-ibmc
+    manufacturer: "Huawei"
+    vendor: huawei
+    asset_domain: compute_bmc
+    product_family: "Huawei FusionServer (iBMC)"
+    hardware_generation: "iBMC V2 / V3"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "Huawei PSIRT Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.huawei.com/en/psirt/all-bulletins"
+        cpe_prefix: "cpe:2.3:o:huawei:ibmc_firmware"
+    firmware_branches:
+      - firmware_range: ">=3.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - redfish_v1_ibmc
+          - ip_mac_access_filtering
+          - snmp_v3_auth_priv
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "Requires Phase B Huawei Oem.Huawei Redfish extractor."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - ipmi_over_lan_exposure
+          - remote_syslog_and_ntp
+
+  - profile_id: huawei-cloudengine-vrp
+    manufacturer: "Huawei"
+    vendor: huawei
+    asset_domain: network_fabric
+    product_family: "Huawei CloudEngine / NetEngine (VRP)"
+    hardware_generation: "CloudEngine 6800/8800/16800"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Huawei PSIRT Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.huawei.com/en/psirt/all-bulletins"
+        cpe_prefix: "cpe:2.3:o:huawei:vrp"
+    firmware_branches:
+      - firmware_range: ">=8.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - restconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - cpu_defense_copp
+          - netconf_nacm_rbac
+          - routing_keychain_auth
+          - ssh_curve25519
+        known_limitations:
+          - "Active VRP NETCONF read-only adapter ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - routing_protocol_auth
+          - ssh_crypto_posture
+
+  - profile_id: huawei-oceanstor
+    manufacturer: "Huawei"
+    vendor: huawei
+    asset_domain: storage_san
+    product_family: "Huawei OceanStor Dorado"
+    hardware_generation: "OceanStor Dorado V6"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Huawei PSIRT Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.huawei.com/en/psirt/all-bulletins"
+        cpe_prefix: "cpe:2.3:o:huawei:oceanstor_dorado_firmware"
+    firmware_branches:
+      - firmware_range: ">=6.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - hyperlock_worm_snapshots
+          - data_at_rest_encryption
+          - multi_admin_approval
+        known_limitations:
+          - "Active OceanStor REST read-only collector ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - tls_protocol_and_cert

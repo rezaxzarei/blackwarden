@@ -1,8 +1,11 @@
-"""Canonical BMC Security Posture Schema (Pydantic v2).
+"""Canonical Hardware Security Posture Schema (Pydantic v2).
 
-Every transport driver and vendor OEM profile normalizes collected BMC state into
-`CanonicalBmcPosture`. Policy rules, baseline drift diffing, deterministic risk
-scoring, and peer-group outlier detection all operate exclusively on this contract.
+Every transport driver and vendor profile across all 4 physical infrastructure
+domains (Compute/BMC, Storage/SAN, Network Fabric, Security Appliances/ADCs)
+normalizes collected telemetry into `CanonicalBmcPosture` (aliased as
+`CanonicalHardwarePosture`). Policy rules, baseline drift diffing, deterministic
+risk scoring, and peer-group outlier detection all operate exclusively on this
+contract.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from blackwarden_core.enums import (
+    AssetDomain,
     CompatibilityTier,
     HostInterfacePolicy,
     TlsPolicy,
@@ -24,7 +28,7 @@ from blackwarden_core.enums import (
 )
 from blackwarden_core.redaction import redact_mapping
 
-CANONICAL_SCHEMA_VERSION = "1.0.0"
+CANONICAL_SCHEMA_VERSION = "2.0.0"
 
 
 class StrictModel(BaseModel):
@@ -34,9 +38,11 @@ class StrictModel(BaseModel):
 
 
 class DeviceIdentity(StrictModel):
-    """Normalized identity and hardware/firmware metadata of a BMC."""
+    """Normalized identity and hardware/firmware metadata of a physical device."""
 
     vendor: VendorType
+    asset_domain: AssetDomain = AssetDomain.COMPUTE_BMC
+    device_role: str | None = Field(default=None, max_length=64)
     product_family: str = Field(..., min_length=1, max_length=128)
     hardware_generation: str = Field(..., min_length=1, max_length=64)
     server_model: str | None = Field(default=None, max_length=128)
@@ -67,7 +73,7 @@ class DeviceIdentity(StrictModel):
 
 
 class LocalAccountSummary(StrictModel):
-    """Sanitized metadata for a local BMC account (never contains secrets/hashes)."""
+    """Sanitized metadata for a local device account (never contains secrets/hashes)."""
 
     username: str = Field(..., min_length=1, max_length=128)
     role_id: str = Field(..., min_length=1, max_length=64)
@@ -80,7 +86,7 @@ class LocalAccountSummary(StrictModel):
 
 
 class DirectoryBindingPosture(StrictModel):
-    """External directory (LDAP/AD/OIDC) integration security posture."""
+    """External directory / AAA (LDAP/AD/TACACS+/RADIUS/OIDC) integration posture."""
 
     enabled: bool = False
     directory_type: str | None = Field(default=None, max_length=64)
@@ -127,7 +133,7 @@ class TlsCertificatePosture(StrictModel):
 
 
 class SshPosture(StrictModel):
-    """BMC SSH service posture."""
+    """Management SSH service posture."""
 
     enabled: bool = False
     port: int | None = Field(default=None, ge=1, le=65535)
@@ -139,7 +145,7 @@ class SshPosture(StrictModel):
 
 
 class IpmiPosture(StrictModel):
-    """IPMI-over-LAN and RMCP/RMCP+ security posture."""
+    """IPMI-over-LAN and RMCP/RMCP+ security posture (Compute/BMC domain)."""
 
     ipmi_over_lan_enabled: bool = False
     ipmi_v15_enabled: bool | None = None
@@ -168,7 +174,7 @@ class NetworkServicesPosture(StrictModel):
 
 
 class HardwareSecurityPosture(StrictModel):
-    """Ring -3 host-to-BMC pivot controls and Hardware Root of Trust posture."""
+    """Ring -3 host-to-BMC/DPU pivot controls and Hardware Root of Trust posture."""
 
     kcs_interface_policy: HostInterfacePolicy = HostInterfacePolicy.UNKNOWN
     usb_virtual_nic_policy: HostInterfacePolicy = HostInterfacePolicy.UNKNOWN
@@ -180,6 +186,43 @@ class HardwareSecurityPosture(StrictModel):
     secure_boot_enabled: bool | None = None
     tpm_present_and_enabled: bool | None = None
     firmware_recovery_available: bool | None = None
+
+
+class StorageSecurityPosture(StrictModel):
+    """Enterprise storage array & Fibre Channel SAN security posture (Domain B)."""
+
+    immutable_snapshots_enabled: bool | None = None
+    multi_admin_verification_enabled: bool | None = None
+    data_at_rest_encryption_enabled: bool | None = None
+    external_kmip_enabled: bool | None = None
+    san_zoning_strict_enforced: bool | None = None
+    fc_dh_chap_enabled: bool | None = None
+    oob_sp_isolated: bool | None = None
+    manufacturing_or_usb_port_disabled: bool | None = None
+
+
+class NetworkControlPlanePosture(StrictModel):
+    """Core switch/router control plane & YANG/gNMI security posture (Domain C)."""
+
+    copp_or_cpm_filter_enabled: bool | None = None
+    dedicated_mgmt_vrf_enabled: bool | None = None
+    routing_auth_bgp_enabled: bool | None = None
+    routing_auth_igp_enabled: bool | None = None
+    netconf_strict_ssh_or_nacm_enabled: bool | None = None
+    gnmi_mtls_enforced: bool | None = None
+    ntp_symmetric_auth_enabled: bool | None = None
+    cdp_or_lldp_exposed_on_untrusted: bool | None = None
+
+
+class ApplianceSecurityPosture(StrictModel):
+    """Next-gen firewall & hardware ADC control-plane posture (Domain D)."""
+
+    mgmt_isolated_from_dataplane: bool | None = None
+    trusted_host_acls_configured: bool | None = None
+    ha_sync_encrypted: bool | None = None
+    fips_or_cc_mode_enabled: bool | None = None
+    appliance_lockdown_mode_enabled: bool | None = None
+    physical_lcd_or_usb_locked: bool | None = None
 
 
 class RemoteAccessPosture(StrictModel):
@@ -208,7 +251,7 @@ class OperationalHygienePosture(StrictModel):
 
 
 class CanonicalBmcPosture(StrictModel):
-    """Normalized, vendor-agnostic security posture snapshot of a single BMC."""
+    """Normalized, vendor-agnostic security posture snapshot of a physical device."""
 
     schema_version: str = Field(default=CANONICAL_SCHEMA_VERSION)
     collected_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -227,6 +270,11 @@ class CanonicalBmcPosture(StrictModel):
     operational_hygiene: OperationalHygienePosture = Field(
         default_factory=OperationalHygienePosture
     )
+
+    # Optional multi-domain posture blocks (populated for Storage/SAN, Network, and Security/ADC)
+    storage_security: StorageSecurityPosture | None = None
+    network_control_plane: NetworkControlPlanePosture | None = None
+    appliance_security: ApplianceSecurityPosture | None = None
 
     oem_extensions: dict[str, Any] = Field(default_factory=dict)
     collection_warnings: list[str] = Field(default_factory=list)
@@ -249,3 +297,7 @@ class CanonicalBmcPosture(StrictModel):
             separators=(",", ":"),
         )
         return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+
+
+# Semantic v2 alias representing all 4 physical infrastructure domains.
+CanonicalHardwarePosture = CanonicalBmcPosture

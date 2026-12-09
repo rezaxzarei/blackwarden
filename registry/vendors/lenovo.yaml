@@ -1,0 +1,72 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: lenovo-xcc-2-3
+    manufacturer: "Lenovo"
+    vendor: lenovo
+    asset_domain: compute_bmc
+    product_family: "ThinkSystem XClarity Controller (XCC)"
+    hardware_generation: "XCC2 / XCC3"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "Lenovo Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.lenovo.com/us/en/product_security/home"
+        cpe_prefix: "cpe:2.3:o:lenovo:xclarity_controller_firmware"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=1.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - redfish_v1_full
+          - chassis_intrusion_detection
+          - sed_encryption_akm
+          - extended_audit_logging
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "Requires Phase B Lenovo OEM Redfish profile for Oem.Lenovo.Security fields and OneCLI export."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - ipmi_over_lan_exposure
+          - host_to_bmc_pivot_controls
+          - remote_syslog_and_ntp
+
+  - profile_id: lenovo-imm2-legacy
+    manufacturer: "Lenovo"
+    vendor: lenovo
+    asset_domain: compute_bmc
+    product_family: "System x Integrated Management Module (IMM2)"
+    hardware_generation: "IMM2"
+    default_compatibility_tier: end_of_life
+    advisory_sources:
+      - name: "Lenovo Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.lenovo.com/us/en/product_security/home"
+        cpe_prefix: "cpe:2.3:o:lenovo:imm2_firmware"
+    firmware_branches:
+      - firmware_range: "*"
+        end_of_life: true
+        compatibility_tier: end_of_life
+        verification_status: documented_unverified
+        supported_protocols:
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - legacy_ipmi_rmcp
+        known_limitations:
+          - "Legacy IMM2 controllers lack modern Redfish support and are assessed via IPMI/passive probes."
+        supported_assessment_checks:
+          - ipmi_cipher_zero_check
+          - tls_protocol_and_cert
+          - firmware_eol_check

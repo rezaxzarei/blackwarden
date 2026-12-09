@@ -1,0 +1,43 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: arista-eos-7000
+    manufacturer: "Arista Networks"
+    vendor: arista
+    asset_domain: network_fabric
+    product_family: "Arista 7000-Series Switches (EOS)"
+    hardware_generation: "7050X / 7280R / 7800R"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Arista Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.arista.com/en/support/advisories-notices/security-advisories"
+        cpe_prefix: "cpe:2.3:o:arista:eos"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=4.28"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - arista_eapi
+          - gnmi_openconfig
+          - netconf_yang
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - control_plane_policing
+          - mgmt_vrf_isolation
+          - eapi_https_tls_1_3
+          - gnmi_mtls_profiles
+          - bgp_and_ospf_auth
+          - macsec
+        known_limitations:
+          - "Active eAPI JSON-RPC and gNMI read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - routing_protocol_auth
+          - gnmi_mtls_posture
+          - ssh_crypto_posture
+          - tls_protocol_and_cert

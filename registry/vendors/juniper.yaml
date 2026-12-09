@@ -1,0 +1,74 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: juniper-junos-switch-router
+    manufacturer: "Juniper Networks"
+    vendor: juniper
+    asset_domain: network_fabric
+    product_family: "Juniper MX / QFX / EX (Junos OS & Evolved)"
+    hardware_generation: "MX / QFX5000 / EX4000"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Juniper SIRT Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://supportportal.juniper.net/s/global-search/%40uri#t=All&f:@ctype=[Security%20Advisories]"
+        cpe_prefix: "cpe:2.3:o:juniper:junos"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=22.4"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - gnmi_openconfig
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - loopback_lo0_control_plane_filter
+          - mgmt_junos_routing_instance
+          - native_netconf_ssh
+          - routing_keychain_auth
+          - fips_mode
+        known_limitations:
+          - "Active Junos NETCONF/gNMI read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - routing_protocol_auth
+          - ssh_crypto_posture
+          - snmp_v3_auth_priv
+
+  - profile_id: juniper-srx-firewall
+    manufacturer: "Juniper Networks"
+    vendor: juniper
+    asset_domain: security_adc
+    product_family: "Juniper SRX Series Services Gateways"
+    hardware_generation: "SRX 1500 / 4100 / 4600"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Juniper SIRT Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://supportportal.juniper.net/"
+        cpe_prefix: "cpe:2.3:o:juniper:junos"
+    firmware_branches:
+      - firmware_range: ">=22.4"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - host_inbound_traffic_lockdown
+          - fips_cc_mode
+          - encrypted_ha_control_link
+        known_limitations:
+          - "Active SRX NETCONF audit ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_ha_encryption
+          - tls_protocol_and_cert

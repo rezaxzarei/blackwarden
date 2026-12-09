@@ -1,0 +1,41 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: palo-alto-panos
+    manufacturer: "Palo Alto Networks"
+    vendor: palo_alto
+    asset_domain: security_adc
+    product_family: "PA-Series Hardware NGFW (PAN-OS)"
+    hardware_generation: "PA-400 / PA-1400 / PA-3400 / PA-5400"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Palo Alto Networks Security Advisories"
+        feed_type: "vendor_csaf"
+        reference_url: "https://security.paloaltonetworks.com/"
+        cpe_prefix: "cpe:2.3:o:paloaltonetworks:pan-os"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=10.2"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - mgmt_permitted_ip_addresses
+          - admin_mfa_saml_radius
+          - fips_cc_mode
+          - encrypted_ha1_ha2
+          - strict_tls_service_profiles
+        known_limitations:
+          - "Active PAN-OS REST/XML read-only collection ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_trusted_hosts
+          - appliance_ha_encryption
+          - appliance_fips_mode
+          - tls_protocol_and_cert
+          - remote_syslog_and_ntp

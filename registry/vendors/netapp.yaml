@@ -1,0 +1,71 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: netapp-ontap
+    manufacturer: "NetApp"
+    vendor: netapp
+    asset_domain: storage_san
+    product_family: "NetApp AFF / FAS / ASA (ONTAP)"
+    hardware_generation: "ONTAP 9.12+"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "NetApp Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://security.netapp.com/advisory/"
+        cpe_prefix: "cpe:2.3:o:netapp:ontap"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=9.12"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - multi_admin_verification
+          - snaplock_worm_immutability
+          - fips_140_2_mode
+          - oauth2_and_cert_rest_auth
+          - external_kmip_encryption
+        known_limitations:
+          - "Active ONTAP REST read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - storage_encryption_and_kmip
+          - tls_protocol_and_cert
+          - remote_syslog_and_ntp
+
+  - profile_id: netapp-sp-bmc
+    manufacturer: "NetApp"
+    vendor: netapp
+    asset_domain: storage_san
+    product_family: "NetApp Service Processor (SP / BMC)"
+    hardware_generation: "SP / BMC Out-of-Band"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "NetApp Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://security.netapp.com/advisory/"
+        cpe_prefix: "cpe:2.3:o:netapp:service_processor_firmware"
+    firmware_branches:
+      - firmware_range: ">=5.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - dedicated_oob_sp_interface
+          - ssh_v2_only
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "SP/BMC OOB firmware check ships in Phase C."
+        supported_assessment_checks:
+          - storage_oob_sp_isolation
+          - ssh_crypto_posture
+          - tls_protocol_and_cert

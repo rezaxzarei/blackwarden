@@ -1,0 +1,103 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: nvidia-dgx-bmc
+    manufacturer: "NVIDIA"
+    vendor: nvidia
+    asset_domain: compute_bmc
+    product_family: "NVIDIA DGX AI Systems (Baseboard BMC)"
+    hardware_generation: "DGX H100 / H200 / B200"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "NVIDIA Product Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.nvidia.com/en-us/security/"
+        cpe_prefix: "cpe:2.3:o:nvidia:dgx_bmc_firmware"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=1.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - hardware_root_of_trust
+          - signed_capsule_firmware
+          - redfish_update_service
+          - tls_1_3_support
+        known_limitations:
+          - "Requires Phase B NVIDIA OEM Redfish profile for NVLink switch & GPU baseboard attestation checks."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - host_to_bmc_pivot_controls
+          - silicon_root_of_trust_state
+
+  - profile_id: nvidia-bluefield-dpu
+    manufacturer: "NVIDIA"
+    vendor: nvidia
+    asset_domain: compute_bmc
+    product_family: "NVIDIA BlueField DPU (DPU-BMC & DOCA)"
+    hardware_generation: "BlueField-2 / BlueField-3"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "NVIDIA Product Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.nvidia.com/en-us/security/"
+        cpe_prefix: "cpe:2.3:o:nvidia:bluefield_bmc_firmware"
+    firmware_branches:
+      - firmware_range: ">=23.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - zero_trust_restricted_mode
+          - nic_host_restriction_redfish
+          - signed_dpu_kernel_modules
+          - hardware_root_of_trust
+        known_limitations:
+          - "Zero-Trust Restricted Mode telemetry extraction ships in Phase B."
+        supported_assessment_checks:
+          - host_to_bmc_pivot_controls
+          - silicon_root_of_trust_state
+          - tls_protocol_and_cert
+
+  - profile_id: nvidia-spectrum-cumulus
+    manufacturer: "NVIDIA"
+    vendor: nvidia
+    asset_domain: network_fabric
+    product_family: "NVIDIA Spectrum-X / Cumulus Linux (NVUE)"
+    hardware_generation: "Spectrum-3 / Spectrum-4"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "NVIDIA Product Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.nvidia.com/en-us/security/"
+        cpe_prefix: "cpe:2.3:o:nvidia:cumulus_linux"
+    firmware_branches:
+      - firmware_range: ">=5.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - gnmi_openconfig
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - nvue_rest_api
+          - mgmt_vrf_isolation
+          - control_plane_policing
+        known_limitations:
+          - "Active NVUE REST/gNMI collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - ssh_crypto_posture

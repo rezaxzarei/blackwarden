@@ -1,0 +1,36 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: seagate-exos-corvault
+    manufacturer: "Seagate"
+    vendor: seagate
+    asset_domain: storage_san
+    product_family: "Seagate Exos CORVAULT / Exos X"
+    hardware_generation: "CORVAULT 4U106 / Exos X"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "Seagate Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.seagate.com/legal-privacy/product-security/"
+        cpe_prefix: "cpe:2.3:o:seagate:exos_corvault_firmware"
+    firmware_branches:
+      - firmware_range: ">=1.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - swordfish
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - redfish_swordfish_session_auth
+          - sed_fips_140_drive_encryption
+          - ssh_key_auth_and_lockout
+          - manufacturing_usb_port_disable
+        known_limitations:
+          - "SNIA Swordfish storage pool/controller extractor ships in Phase C."
+        supported_assessment_checks:
+          - storage_encryption_and_kmip
+          - storage_physical_port_lockdown
+          - tls_protocol_and_cert
+          - ssh_crypto_posture

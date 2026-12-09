@@ -39,11 +39,26 @@ def _classify_finding_category(finding: SecurityFindingContract) -> str:
     rule = finding.rule_id.upper()
     if rule.startswith(("BMC-FW-", "BMC-CVE-")) or rule == "BMC-OPS-002":
         return "firmware"
-    if rule.startswith(("BMC-AUTH-", "BMC-DIR-")) or rule == "BMC-OPS-001":
+    if rule.startswith(("BMC-AUTH-", "BMC-DIR-")) or rule in (
+        "BMC-OPS-001",
+        "STOR-002",
+        "SEC-002",
+    ):
         return "authentication"
-    if rule.startswith(("BMC-TLS-", "BMC-SSH-")):
+    if rule.startswith(("BMC-TLS-", "BMC-SSH-")) or rule in (
+        "STOR-003",
+        "NET-003",
+        "NET-004",
+        "SEC-003",
+    ):
         return "cryptography"
-    if rule.startswith("BMC-HW-") or rule == "BMC-REM-002":
+    if rule.startswith("BMC-HW-") or rule in (
+        "BMC-REM-002",
+        "STOR-001",
+        "STOR-005",
+        "SEC-004",
+        "SEC-005",
+    ):
         return "ring_minus_3"
     return "network_exposure"
 

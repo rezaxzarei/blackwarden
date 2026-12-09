@@ -1,0 +1,70 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: nokia-sros-7750
+    manufacturer: "Nokia"
+    vendor: nokia
+    asset_domain: network_fabric
+    product_family: "Nokia 7750 SR / 7250 IXR (SR OS)"
+    hardware_generation: "SR OS 23.x / 24.x (MD-CLI)"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Nokia Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.nokia.com/notices/responsible-disclosure/"
+        cpe_prefix: "cpe:2.3:o:nokia:sr_os"
+    firmware_branches:
+      - firmware_range: ">=23.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - netconf_yang
+          - gnmi_openconfig
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - cpm_control_plane_filters
+          - management_routing_instance
+          - grpc_gnmi_mtls_profiles
+          - yang_xpath_rbac
+        known_limitations:
+          - "Active SR OS NETCONF/gNMI read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - network_copp_and_mgmt_vrf
+          - gnmi_mtls_posture
+          - routing_protocol_auth
+          - ssh_crypto_posture
+
+  - profile_id: nokia-srlinux-7220
+    manufacturer: "Nokia"
+    vendor: nokia
+    asset_domain: network_fabric
+    product_family: "Nokia 7220 IXR (SR Linux)"
+    hardware_generation: "SR Linux 23.x / 24.x"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Nokia Product Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://www.nokia.com/notices/responsible-disclosure/"
+        cpe_prefix: "cpe:2.3:o:nokia:sr_linux"
+    firmware_branches:
+      - firmware_range: ">=23.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - gnmi_openconfig
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - cpm_filter_ipv4_ipv6
+          - gnmi_mtls_profiles
+          - json_rpc_tls
+          - mgmt_network_instance
+        known_limitations:
+          - "Active SR Linux gNMI/JSON-RPC read-only collection ships in Phase D."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - network_copp_and_mgmt_vrf
+          - gnmi_mtls_posture

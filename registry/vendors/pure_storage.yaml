@@ -1,0 +1,68 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: pure-storage-flasharray
+    manufacturer: "Pure Storage"
+    vendor: pure_storage
+    asset_domain: storage_san
+    product_family: "Pure Storage FlashArray (Purity//FA)"
+    hardware_generation: "FlashArray //X & //C"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Pure Storage Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.purestorage.com/"
+        cpe_prefix: "cpe:2.3:o:purestorage:purity_fa"
+    firmware_branches:
+      - firmware_range: ">=6.3"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - safemode_immutable_snapshots
+          - four_eyes_multi_party_auth
+          - always_on_data_at_rest_encryption
+          - external_kmip_support
+          - rest_api_v2_rbac
+        known_limitations:
+          - "Active Purity REST API v2 read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - storage_encryption_and_kmip
+          - tls_protocol_and_cert
+          - remote_syslog_and_ntp
+
+  - profile_id: pure-storage-flashblade
+    manufacturer: "Pure Storage"
+    vendor: pure_storage
+    asset_domain: storage_san
+    product_family: "Pure Storage FlashBlade (Purity//FB)"
+    hardware_generation: "FlashBlade //S & //E"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Pure Storage Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.purestorage.com/"
+        cpe_prefix: "cpe:2.3:o:purestorage:purity_fb"
+    firmware_branches:
+      - firmware_range: ">=4.0"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - safemode_immutable_snapshots
+          - object_lock_immutability
+          - rest_api_v2_rbac
+          - tls_1_2_and_1_3
+        known_limitations:
+          - "Active Purity//FB REST v2 read-only collection ships in Phase C."
+        supported_assessment_checks:
+          - storage_immutability_and_mav
+          - tls_protocol_and_cert

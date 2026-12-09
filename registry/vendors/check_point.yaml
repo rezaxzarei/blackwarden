@@ -1,0 +1,39 @@
+registry_schema_version: "2.0.0"
+profiles:
+  - profile_id: checkpoint-quantum-gaia
+    manufacturer: "Check Point"
+    vendor: check_point
+    asset_domain: security_adc
+    product_family: "Quantum Security Gateways (Gaia OS)"
+    hardware_generation: "Quantum R81.20 / R82"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "Check Point Security Advisories"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://advisories.checkpoint.com/"
+        cpe_prefix: "cpe:2.3:o:checkpoint:gaia_os"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=81.20"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - vendor_rest_api
+          - passive_tls_probe
+          - passive_ssh_probe
+        available_security_features:
+          - gaia_trusted_clients_allowlist
+          - external_interface_portal_block
+          - ssh_key_auth_and_clish_timeout
+          - gaia_api_session_timeout
+        known_limitations:
+          - "Active Gaia REST API read-only collection ships in Phase E."
+        supported_assessment_checks:
+          - appliance_mgmt_isolation
+          - appliance_trusted_hosts
+          - ssh_crypto_posture
+          - tls_protocol_and_cert
+          - remote_syslog_and_ntp

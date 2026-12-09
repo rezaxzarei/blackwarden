@@ -1,6 +1,7 @@
 """Blackwarden shared canonical schemas, registry, redaction, and ORM models."""
 
 from blackwarden_core.enums import (
+    AssetDomain,
     CompatibilityTier,
     DetectionMethod,
     FindingStatus,
@@ -26,17 +27,21 @@ from blackwarden_core.findings import (
 )
 from blackwarden_core.posture import (
     CANONICAL_SCHEMA_VERSION,
+    ApplianceSecurityPosture,
     AuthenticationPosture,
     CanonicalBmcPosture,
+    CanonicalHardwarePosture,
     DeviceIdentity,
     DirectoryBindingPosture,
     HardwareSecurityPosture,
     IpmiPosture,
     LocalAccountSummary,
+    NetworkControlPlanePosture,
     NetworkServicesPosture,
     OperationalHygienePosture,
     RemoteAccessPosture,
     SshPosture,
+    StorageSecurityPosture,
     TlsCertificatePosture,
 )
 from blackwarden_core.redaction import (
@@ -57,8 +62,11 @@ __all__ = [
     "CANONICAL_SCHEMA_VERSION",
     "REDACTED_PLACEHOLDER",
     "AdvisoryFeedSource",
+    "ApplianceSecurityPosture",
+    "AssetDomain",
     "AuthenticationPosture",
     "CanonicalBmcPosture",
+    "CanonicalHardwarePosture",
     "CompatibilityRegistry",
     "CompatibilityTier",
     "ConfigurationDriftReport",
@@ -74,6 +82,7 @@ __all__ = [
     "IpmiPosture",
     "LocalAccountSummary",
     "MlOutlierReportContract",
+    "NetworkControlPlanePosture",
     "NetworkServicesPosture",
     "OperationalHygienePosture",
     "OutlierCategory",
@@ -86,6 +95,7 @@ __all__ = [
     "Severity",
     "SignedSnapshotBundle",
     "SshPosture",
+    "StorageSecurityPosture",
     "TlsCertificatePosture",
     "TlsPolicy",
     "TransportProtocol",
