@@ -1,0 +1,127 @@
+registry_schema_version: "1.0.0"
+profiles:
+  - profile_id: hpe-ilo-6
+    manufacturer: "Hewlett Packard Enterprise"
+    vendor: hpe_ilo
+    product_family: "Integrated Lights-Out (iLO)"
+    hardware_generation: "iLO 6"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "HPE Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.hpe.com/hpesc/public/home/securityBulletins"
+        cpe_prefix: "cpe:2.3:o:hpe:integrated_lights-out_6_firmware"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=1.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - passive_tls_probe
+          - passive_ssh_probe
+          - passive_network_probe
+        available_security_features:
+          - silicon_root_of_trust
+          - redfish_mfa_and_cac_piv
+          - security_dashboard_oem
+          - tls_1_3_support
+          - signed_firmware_enforcement
+          - host_interface_access_control
+        known_limitations:
+          - "Requires Phase 2 HPE OEM Redfish profile to parse Oem.Hpe.SecurityState fields."
+          - "Not yet validated against physical iLO 6 hardware."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - directory_ldaps_binding
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - ipmi_over_lan_exposure
+          - host_to_bmc_pivot_controls
+          - silicon_root_of_trust_state
+          - kvm_and_virtual_media
+          - remote_syslog_and_ntp
+
+  - profile_id: hpe-ilo-5
+    manufacturer: "Hewlett Packard Enterprise"
+    vendor: hpe_ilo
+    product_family: "Integrated Lights-Out (iLO)"
+    hardware_generation: "iLO 5"
+    default_compatibility_tier: partially_supported
+    advisory_sources:
+      - name: "HPE Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.hpe.com/hpesc/public/home/securityBulletins"
+        cpe_prefix: "cpe:2.3:o:hpe:integrated_lights-out_5_firmware"
+      - name: "CISA Known Exploited Vulnerabilities (KEV)"
+        feed_type: "cisa_kev"
+        reference_url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    firmware_branches:
+      - firmware_range: ">=2.0"
+        end_of_life: false
+        compatibility_tier: partially_supported
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+          - passive_network_probe
+        available_security_features:
+          - silicon_root_of_trust
+          - high_security_and_fips_modes
+          - redfish_security_dashboard_oem
+          - signed_firmware_enforcement
+        known_limitations:
+          - "Exact Oem.Hpe schema properties vary across iLO 5 minor trains; requires mock/hardware validation."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - directory_ldaps_binding
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - ipmi_over_lan_exposure
+          - host_to_bmc_pivot_controls
+          - silicon_root_of_trust_state
+          - kvm_and_virtual_media
+          - remote_syslog_and_ntp
+
+  - profile_id: hpe-ilo-4
+    manufacturer: "Hewlett Packard Enterprise"
+    vendor: hpe_ilo
+    product_family: "Integrated Lights-Out (iLO)"
+    hardware_generation: "iLO 4"
+    default_compatibility_tier: end_of_life
+    advisory_sources:
+      - name: "HPE Security Bulletins"
+        feed_type: "vendor_bulletin"
+        reference_url: "https://support.hpe.com/hpesc/public/home/securityBulletins"
+        cpe_prefix: "cpe:2.3:o:hpe:integrated_lights-out_4_firmware"
+    firmware_branches:
+      - firmware_range: ">=2.0"
+        end_of_life: true
+        compatibility_tier: end_of_life
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - hpe_ribcl
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+          - passive_network_probe
+        available_security_features:
+          - redfish_legacy_v1_subset
+          - ipmi_cipher_controls
+        known_limitations:
+          - "Legacy generation (Gen8/Gen9); lacks Silicon Root of Trust."
+          - "Early iLO 4 firmware exposes incomplete Redfish coverage and may require read-only RIBCL or passive probing."
+          - "Older firmware may only negotiate legacy TLS versions/ciphers."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - ipmi_over_lan_exposure
+          - ipmi_cipher_zero_check
+          - firmware_eol_check

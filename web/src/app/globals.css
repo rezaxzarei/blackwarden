@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --canvas: 248 250 252;
+  --surface: 255 255 255;
+  --surface-elevated: 241 245 249;
+  --border: 226 232 240;
+  --foreground: 15 23 42;
+  --muted: 100 116 139;
+  --accent: 14 165 233;
+}
+
+.dark {
+  --canvas: 9 13 22;
+  --surface: 15 23 36;
+  --surface-elevated: 22 33 52;
+  --border: 36 52 77;
+  --foreground: 241 245 249;
+  --muted: 148 163 184;
+  --accent: 56 189 248;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-foreground antialiased selection:bg-sky-500/20;
+  }
+}
+
+/* Subtle SOC hero card gradient */
+.soc-gradient-card {
+  background: linear-gradient(
+    135deg,
+    rgb(var(--surface)) 0%,
+    rgb(var(--surface-elevated)) 100%
+  );
+}

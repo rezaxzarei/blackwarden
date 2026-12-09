@@ -1,0 +1,94 @@
+# Blackwarden — Local Hardened Full-Stack & Mock BMC Lab Compose File
+# NOTE: Replace all CHANGE_ME secrets via .env before any non-local deployment.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: blackwarden
+      POSTGRES_USER: blackwarden
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_only_change_me_postgres}
+    volumes:
+      - blackwarden_pgdata:/var/lib/postgresql/data
+    networks:
+      - control_plane_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blackwarden -d blackwarden"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.control-plane
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BLACKWARDEN_ENV: ${BLACKWARDEN_ENV:-development}
+      BLACKWARDEN_DEMO_MODE: ${BLACKWARDEN_DEMO_MODE:-true}
+      DATABASE_URL: postgresql+asyncpg://blackwarden:${POSTGRES_PASSWORD:-dev_only_change_me_postgres}@postgres:5432/blackwarden
+      BLACKWARDEN_JWT_SECRET: ${BLACKWARDEN_JWT_SECRET:-dev_only_jwt_secret_change_before_production_32ch}
+      BLACKWARDEN_CORS_ORIGINS: ${BLACKWARDEN_CORS_ORIGINS:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - control_plane_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - control-plane
+    environment:
+      NEXT_PUBLIC_BLACKWARDEN_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - control_plane_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  collector-mock-lab:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.collector
+    profiles:
+      - lab
+    # Runs inside an isolated internal network with zero internet egress to mirror OOB enclaves
+    networks:
+      - oob_isolated_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command: ["--demo-mock-lab", "--out", "/tmp/mock-oob-bundle.json"]
+
+networks:
+  control_plane_net:
+    driver: bridge
+  oob_isolated_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  blackwarden_pgdata:

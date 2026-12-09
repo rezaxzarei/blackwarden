@@ -1,0 +1,40 @@
+registry_schema_version: "1.0.0"
+profiles:
+  - profile_id: openbmc-redfish
+    manufacturer: "Linux Foundation / OpenBMC Project"
+    vendor: openbmc
+    product_family: "OpenBMC (bmcweb Redfish)"
+    hardware_generation: "OpenBMC"
+    default_compatibility_tier: experimental
+    advisory_sources:
+      - name: "OpenBMC Security Advisories (GitHub)"
+        feed_type: "osv_github_advisory"
+        reference_url: "https://github.com/openbmc/openbmc/security/advisories"
+        cpe_prefix: "cpe:2.3:o:openbmc-project:openbmc"
+    firmware_branches:
+      - firmware_range: "*"
+        end_of_life: false
+        compatibility_tier: experimental
+        verification_status: documented_unverified
+        supported_protocols:
+          - redfish
+          - ipmi_v20_rmcp_plus
+          - passive_tls_probe
+          - passive_ssh_probe
+          - passive_network_probe
+        available_security_features:
+          - standard_dmtf_redfish_account_service
+          - tls_mutual_auth_support
+          - ldap_active_directory_redfish
+          - redfish_event_service
+        known_limitations:
+          - "OpenBMC images are customized per OEM/ODM build; feature availability depends on bmcweb compile-time flags."
+          - "Not yet validated against physical OpenBMC hardware."
+        supported_assessment_checks:
+          - auth_accounts_and_lockout
+          - directory_ldaps_binding
+          - tls_protocol_and_cert
+          - ssh_crypto_posture
+          - ipmi_over_lan_exposure
+          - kvm_and_virtual_media
+          - remote_syslog_and_ntp
