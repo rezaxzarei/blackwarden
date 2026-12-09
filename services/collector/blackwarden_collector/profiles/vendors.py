@@ -1,4 +1,8 @@
-"""Vendor-specific OEM Redfish normalizers (HPE iLO, Dell iDRAC, Supermicro, OpenBMC)."""
+"""Vendor-specific OEM Redfish normalizers across all 8 Compute & Ring -3 vendors.
+
+Covers: HPE iLO, Dell iDRAC, Supermicro BMC, Lenovo XCC, Cisco UCS CIMC,
+NVIDIA DGX / BlueField DPU, Huawei iBMC, IBM Power eBMC, and OpenBMC.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +10,7 @@ from typing import Any
 
 from blackwarden_collector.profiles.base import BaseOemProfile
 from blackwarden_collector.transports.redfish import RawRedfishCollection
-from blackwarden_core.enums import HostInterfacePolicy, VendorType
+from blackwarden_core.enums import AssetDomain, HostInterfacePolicy, VendorType
 from blackwarden_core.posture import CanonicalBmcPosture
 
 
@@ -162,18 +166,209 @@ class SupermicroProfile(BaseOemProfile):
             ]
         kcs_mode = mgr_oem.get("KCSAccessControl")
         if isinstance(kcs_mode, str):
-            mapping = {
-                "allowall": HostInterfacePolicy.UNRESTRICTED_OPEN,
-                "restricted": HostInterfacePolicy.RESTRICTED_AUTHENTICATED,
-                "denyall": HostInterfacePolicy.DISABLED,
-            }
-            posture.hardware_security.kcs_interface_policy = mapping.get(
-                kcs_mode.lower(), HostInterfacePolicy.UNKNOWN
-            )
+            posture.hardware_security.kcs_interface_policy = _parse_kcs_policy(kcs_mode)
         if isinstance(ip_acl, dict) and isinstance(ip_acl.get("ServiceEnabled"), bool):
             posture.network_services.ip_firewall_acl_enabled = ip_acl["ServiceEnabled"]
         if isinstance(syslog, dict) and isinstance(syslog.get("EnableSyslog"), bool):
             posture.operational_hygiene.remote_syslog_enabled = syslog["EnableSyslog"]
+
+
+class LenovoXccProfile(BaseOemProfile):
+    """Normalizes Lenovo ThinkSystem XClarity Controller (XCC/XCC2/XCC3) Redfish OEM telemetry."""
+
+    vendor = VendorType.LENOVO
+    default_product_family = "ThinkSystem XClarity Controller (XCC)"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        model = str(raw.manager.get("Model") or "").upper()
+        if "IMM2" in model:
+            return "IMM2"
+        return "XCC2 / XCC3"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.COMPUTE_BMC
+        posture.identity.device_role = "bmc"
+        sec = _merged_oem_section(raw, "Lenovo", "Lenovo.LenovoSecurity")
+
+        if isinstance(sec.get("SignedFirmwareEnforcement"), bool):
+            posture.hardware_security.signed_firmware_enforcement = sec["SignedFirmwareEnforcement"]
+        if isinstance(sec.get("HardwareRootOfTrust"), bool):
+            posture.hardware_security.silicon_root_of_trust_enabled = sec["HardwareRootOfTrust"]
+        if isinstance(sec.get("KCSPolicy"), str):
+            posture.hardware_security.kcs_interface_policy = _parse_kcs_policy(sec["KCSPolicy"])
+        if isinstance(sec.get("USBOverEthernetEnabled"), bool):
+            posture.hardware_security.usb_virtual_nic_policy = (
+                HostInterfacePolicy.UNRESTRICTED_OPEN
+                if sec["USBOverEthernetEnabled"]
+                else HostInterfacePolicy.DISABLED
+            )
+        if isinstance(sec.get("ExtendedAuditLogging"), bool):
+            posture.operational_hygiene.audit_logging_enabled = sec["ExtendedAuditLogging"]
+        if isinstance(sec.get("ChassisIntrusionEnabled"), bool):
+            posture.oem_extensions["lenovo_chassis_intrusion_enabled"] = sec[
+                "ChassisIntrusionEnabled"
+            ]
+        if isinstance(sec.get("SEDEncryptionEnabled"), bool):
+            posture.oem_extensions["lenovo_sed_encryption_enabled"] = sec["SEDEncryptionEnabled"]
+
+
+class CiscoCimcProfile(BaseOemProfile):
+    """Normalizes Cisco UCS C-Series CIMC Redfish OEM telemetry."""
+
+    vendor = VendorType.CISCO
+    default_product_family = "Cisco UCS C-Series (CIMC)"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        return "UCS M6/M7"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.COMPUTE_BMC
+        posture.identity.device_role = "bmc"
+        sec = _merged_oem_section(raw, "Cisco", "Cisco.CiscoSecurity")
+
+        if isinstance(sec.get("TrustAnchorModuleVerified"), bool):
+            posture.hardware_security.silicon_root_of_trust_enabled = sec[
+                "TrustAnchorModuleVerified"
+            ]
+        if isinstance(sec.get("SignedFirmwareEnforcement"), bool):
+            posture.hardware_security.signed_firmware_enforcement = sec["SignedFirmwareEnforcement"]
+        if isinstance(sec.get("IPBlockingEnabled"), bool):
+            posture.network_services.ip_firewall_acl_enabled = sec["IPBlockingEnabled"]
+        if isinstance(sec.get("KVMEncryptionEnabled"), bool):
+            posture.remote_access.kvm_encryption_enforced = sec["KVMEncryptionEnabled"]
+        if isinstance(sec.get("HostKCSAccess"), str):
+            posture.hardware_security.kcs_interface_policy = _parse_kcs_policy(sec["HostKCSAccess"])
+
+
+class NvidiaBmcDpuProfile(BaseOemProfile):
+    """Normalizes NVIDIA DGX Baseboard BMC and BlueField-2/3 DPU-BMC Redfish OEM telemetry."""
+
+    vendor = VendorType.NVIDIA
+    default_product_family = "NVIDIA DGX / BlueField DPU (BMC)"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        model = f"{raw.manager.get('Model', '')} {raw.system.get('Model', '')}".lower()
+        if "bluefield" in model or "dpu" in model:
+            return "BlueField-2 / BlueField-3"
+        return "DGX H100 / H200 / B200"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.COMPUTE_BMC
+        is_dpu = "bluefield" in posture.identity.hardware_generation.lower()
+        posture.identity.device_role = "dpu_bmc" if is_dpu else "ai_server_bmc"
+        if is_dpu:
+            posture.identity.product_family = "NVIDIA BlueField DPU (DPU-BMC & DOCA)"
+        else:
+            posture.identity.product_family = "NVIDIA DGX AI Systems (Baseboard BMC)"
+
+        sec = _merged_oem_section(raw, "Nvidia", "Nvidia.BlueFieldSecurity")
+        sec_alt = raw.oem_security.get("Nvidia.NvidiaSecurity", {})
+        if isinstance(sec_alt, dict):
+            sec.update(sec_alt)
+
+        if isinstance(sec.get("HardwareRootOfTrustEnabled"), bool):
+            posture.hardware_security.silicon_root_of_trust_enabled = sec[
+                "HardwareRootOfTrustEnabled"
+            ]
+        if isinstance(sec.get("SignedFirmwareEnforcement"), bool):
+            posture.hardware_security.signed_firmware_enforcement = sec["SignedFirmwareEnforcement"]
+        if isinstance(sec.get("ZeroTrustRestrictedMode"), bool):
+            zt = sec["ZeroTrustRestrictedMode"]
+            posture.hardware_security.system_lockdown_mode_enabled = zt
+            posture.oem_extensions["nvidia_bluefield_zero_trust_mode"] = zt
+            # When BlueField Zero-Trust Restricted Mode is off, the host OS can pivot into DPU Arm cores.
+            if is_dpu:
+                posture.hardware_security.kcs_interface_policy = (
+                    HostInterfacePolicy.DISABLED if zt else HostInterfacePolicy.UNRESTRICTED_OPEN
+                )
+        if isinstance(sec.get("NicHostRestrictionEnabled"), bool):
+            posture.hardware_security.redfish_host_interface_policy = (
+                HostInterfacePolicy.DISABLED
+                if sec["NicHostRestrictionEnabled"]
+                else HostInterfacePolicy.UNRESTRICTED_OPEN
+            )
+            posture.oem_extensions["nvidia_nic_host_restriction"] = sec["NicHostRestrictionEnabled"]
+        if isinstance(sec.get("SignedKernelModulesEnforced"), bool):
+            posture.oem_extensions["nvidia_signed_dpu_modules"] = sec["SignedKernelModulesEnforced"]
+            if sec["SignedKernelModulesEnforced"] is False:
+                posture.hardware_security.signed_firmware_enforcement = False
+
+
+class HuaweiIbmcProfile(BaseOemProfile):
+    """Normalizes Huawei FusionServer iBMC V2/V3 Redfish OEM telemetry."""
+
+    vendor = VendorType.HUAWEI
+    default_product_family = "Huawei FusionServer (iBMC)"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        return "iBMC V2 / V3"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.COMPUTE_BMC
+        posture.identity.device_role = "bmc"
+        sec = _merged_oem_section(raw, "Huawei", "Huawei.HuaweiSecurity")
+
+        if isinstance(sec.get("HardwareRootOfTrust"), bool):
+            posture.hardware_security.silicon_root_of_trust_enabled = sec["HardwareRootOfTrust"]
+        if isinstance(sec.get("SignedFirmwareEnforcement"), bool):
+            posture.hardware_security.signed_firmware_enforcement = sec["SignedFirmwareEnforcement"]
+        if isinstance(sec.get("IPAccessControlEnabled"), bool):
+            posture.network_services.ip_firewall_acl_enabled = sec["IPAccessControlEnabled"]
+        if isinstance(sec.get("KCSAccessControl"), str):
+            posture.hardware_security.kcs_interface_policy = _parse_kcs_policy(
+                sec["KCSAccessControl"]
+            )
+        if isinstance(sec.get("SyslogTLS"), bool):
+            posture.operational_hygiene.remote_syslog_uses_tls = sec["SyslogTLS"]
+
+
+class IbmEbmcProfile(BaseOemProfile):
+    """Normalizes IBM Power10/Power11 eBMC (OpenBMC-based Redfish) OEM telemetry."""
+
+    vendor = VendorType.IBM
+    default_product_family = "IBM Power Systems (eBMC / OpenBMC)"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        return "Power10 / Power11 eBMC"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.COMPUTE_BMC
+        posture.identity.device_role = "bmc"
+        sec = _merged_oem_section(raw, "IBM", "IBM.IbmSecurity")
+
+        if isinstance(sec.get("HardwareRootOfTrust"), bool):
+            posture.hardware_security.silicon_root_of_trust_enabled = sec["HardwareRootOfTrust"]
+        if isinstance(sec.get("SignedFirmwareEnforcement"), bool):
+            posture.hardware_security.signed_firmware_enforcement = sec["SignedFirmwareEnforcement"]
+        if isinstance(sec.get("Nist800131aMode"), bool):
+            posture.oem_extensions["ibm_nist_800_131a_mode"] = sec["Nist800131aMode"]
+        if isinstance(sec.get("IpmiPolicyDisabled"), bool):
+            posture.ipmi.ipmi_over_lan_enabled = not sec["IpmiPolicyDisabled"]
 
 
 class OpenBmcProfile(BaseOemProfile):
@@ -213,15 +408,19 @@ def resolve_oem_profile(
     detected = _detect_vendor_from_redfish(raw) if raw else VendorType.UNKNOWN
     effective = detected if detected != VendorType.UNKNOWN else vendor_hint
 
-    if effective == VendorType.HPE_ILO:
-        return HpeIloProfile()
-    if effective == VendorType.DELL_IDRAC:
-        return DellIdracProfile()
-    if effective == VendorType.SUPERMICRO_BMC:
-        return SupermicroProfile()
-    if effective == VendorType.OPENBMC:
-        return OpenBmcProfile()
-    return GenericRedfishProfile()
+    profile_map: dict[VendorType, type[BaseOemProfile]] = {
+        VendorType.HPE_ILO: HpeIloProfile,
+        VendorType.DELL_IDRAC: DellIdracProfile,
+        VendorType.SUPERMICRO_BMC: SupermicroProfile,
+        VendorType.LENOVO: LenovoXccProfile,
+        VendorType.CISCO: CiscoCimcProfile,
+        VendorType.NVIDIA: NvidiaBmcDpuProfile,
+        VendorType.HUAWEI: HuaweiIbmcProfile,
+        VendorType.IBM: IbmEbmcProfile,
+        VendorType.OPENBMC: OpenBmcProfile,
+    }
+    cls = profile_map.get(effective, GenericRedfishProfile)
+    return cls()
 
 
 def _detect_vendor_from_redfish(raw: RawRedfishCollection) -> VendorType:
@@ -234,7 +433,8 @@ def _detect_vendor_from_redfish(raw: RawRedfishCollection) -> VendorType:
         f"{raw.service_root.get('Vendor', '')} "
         f"{raw.manager.get('Model', '')} "
         f"{raw.manager.get('Manufacturer', '')} "
-        f"{raw.system.get('Manufacturer', '')}"
+        f"{raw.system.get('Manufacturer', '')} "
+        f"{raw.system.get('Model', '')}"
     ).lower()
 
     if "hpe" in oem_keys or "ilo" in model_text or "hewlett" in model_text:
@@ -243,9 +443,45 @@ def _detect_vendor_from_redfish(raw: RawRedfishCollection) -> VendorType:
         return VendorType.DELL_IDRAC
     if "supermicro" in oem_keys or "supermicro" in model_text:
         return VendorType.SUPERMICRO_BMC
+    if "lenovo" in oem_keys or "lenovo" in model_text or "xcc" in model_text:
+        return VendorType.LENOVO
+    if "cisco" in oem_keys or "cisco" in model_text or "cimc" in model_text:
+        return VendorType.CISCO
+    if "nvidia" in oem_keys or "nvidia" in model_text or "bluefield" in model_text:
+        return VendorType.NVIDIA
+    if "huawei" in oem_keys or "huawei" in model_text or "ibmc" in model_text:
+        return VendorType.HUAWEI
+    if "ibm" in oem_keys or "ibm" in model_text or "ebmc" in model_text:
+        return VendorType.IBM
     if "openbmc" in oem_keys or "openbmc" in model_text:
         return VendorType.OPENBMC
     return VendorType.UNKNOWN
+
+
+def _parse_kcs_policy(raw_mode: str) -> HostInterfacePolicy:
+    mapping = {
+        "allowall": HostInterfacePolicy.UNRESTRICTED_OPEN,
+        "open": HostInterfacePolicy.UNRESTRICTED_OPEN,
+        "unrestricted": HostInterfacePolicy.UNRESTRICTED_OPEN,
+        "restricted": HostInterfacePolicy.RESTRICTED_AUTHENTICATED,
+        "authenticated": HostInterfacePolicy.RESTRICTED_AUTHENTICATED,
+        "readonly": HostInterfacePolicy.READ_ONLY,
+        "denyall": HostInterfacePolicy.DISABLED,
+        "disabled": HostInterfacePolicy.DISABLED,
+    }
+    return mapping.get(raw_mode.strip().lower(), HostInterfacePolicy.UNKNOWN)
+
+
+def _merged_oem_section(
+    raw: RawRedfishCollection, vendor_key: str, linked_key: str
+) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
+    mgr_oem = _get_dict(raw.manager.get("Oem"), vendor_key)
+    merged.update(mgr_oem)
+    linked = raw.oem_security.get(linked_key)
+    if isinstance(linked, dict):
+        merged.update(linked)
+    return merged
 
 
 def _get_dict(parent: Any, key: str) -> dict[str, Any]:

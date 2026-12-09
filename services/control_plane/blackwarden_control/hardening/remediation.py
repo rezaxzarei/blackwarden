@@ -327,6 +327,11 @@ class RemediationAsCodeGenerator:
             VendorType.HPE_ILO: "ilorest",
             VendorType.DELL_IDRAC: "racadm",
             VendorType.SUPERMICRO_BMC: "sum",
+            VendorType.LENOVO: "OneCli",
+            VendorType.CISCO: "redfishtool (UCS CIMC)",
+            VendorType.NVIDIA: "redfishtool / nv (NVIDIA DGX/BlueField)",
+            VendorType.HUAWEI: "redfishtool / ipmcset (Huawei iBMC)",
+            VendorType.IBM: "chhmc / redfishtool (IBM Power eBMC/HMC)",
         }.get(vendor, "redfishtool")
 
         lines = [
@@ -355,6 +360,14 @@ class RemediationAsCodeGenerator:
         elif vendor == VendorType.SUPERMICRO_BMC:
             lines.append(
                 'run_cmd sum -i "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" -c GetBmcCfg --file "backup_${BMC_HOST}.xml"'
+            )
+        elif vendor == VendorType.LENOVO:
+            lines.append(
+                'run_cmd OneCli config save --redfish --bmc "${BMC_CHANGE_ADMIN_USER}:${BMC_CHANGE_ADMIN_PASS}@${BMC_HOST}" --file "backup_${BMC_HOST}.txt"'
+            )
+        elif vendor == VendorType.IBM:
+            lines.append(
+                'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw GET /redfish/v1/Managers/bmc/NetworkProtocol > "backup_${BMC_HOST}.json"'
             )
         else:
             lines.append(
@@ -385,6 +398,35 @@ class RemediationAsCodeGenerator:
                 lines.append(
                     "# Disable Cipher Suite 0 in Supermicro BMC XML config or Redfish NetworkProtocol before applying via sum -c ChangeBmcCfg"
                 )
+            elif vendor == VendorType.LENOVO and f.rule_id in ("BMC-IPMI-001", "BMC-IPMI-004"):
+                lines.append(
+                    'run_cmd OneCli config set IMM.IPMI_Over_LAN Disabled --redfish --bmc "${BMC_CHANGE_ADMIN_USER}:${BMC_CHANGE_ADMIN_PASS}@${BMC_HOST}"'
+                )
+            elif vendor == VendorType.LENOVO and f.rule_id == "BMC-HW-001":
+                lines.append(
+                    'run_cmd OneCli config set IMM.LanOverUsb Disabled --redfish --bmc "${BMC_CHANGE_ADMIN_USER}:${BMC_CHANGE_ADMIN_PASS}@${BMC_HOST}"'
+                )
+            elif vendor == VendorType.NVIDIA and f.rule_id in ("BMC-HW-001", "BMC-HW-003"):
+                lines.append(
+                    'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /redfish/v1/Managers/Bluefield_BMC/Oem/Nvidia/BlueFieldSecurity --data \'{"ZeroTrustRestrictedMode": true, "NicHostRestrictionEnabled": true}\''
+                )
+            elif vendor == VendorType.CISCO and f.rule_id in ("BMC-IPMI-001", "BMC-IPMI-004"):
+                lines.append(
+                    'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /redfish/v1/Managers/CIMC/NetworkProtocol --data \'{"IPMI": {"ProtocolEnabled": false}}\''
+                )
+            elif vendor == VendorType.HUAWEI and f.rule_id in ("BMC-IPMI-001", "BMC-IPMI-004"):
+                lines.append(
+                    'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /redfish/v1/Managers/1/NetworkProtocol --data \'{"IPMI": {"ProtocolEnabled": false}}\''
+                )
+            elif vendor == VendorType.IBM and f.rule_id in ("BMC-TLS-001", "BMC-TLS-002"):
+                lines.append(
+                    "# On paired Power HMC, enforce NIST SP 800-131A strict TLS mode:\n"
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" chhmc -c security -s modify --mode nist_sp800_131a'
+                )
+            elif vendor == VendorType.IBM and f.rule_id in ("BMC-IPMI-001", "BMC-IPMI-004"):
+                lines.append(
+                    'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /redfish/v1/Managers/bmc/NetworkProtocol --data \'{"IPMI": {"ProtocolEnabled": false}}\''
+                )
             else:
                 lines.append(f"# Review & apply via {tool_name}: {f.remediation_recommendation}")
         return "\n".join(lines) + "\n"
@@ -399,6 +441,8 @@ class RemediationAsCodeGenerator:
             VendorType.HPE_ILO: f"ilorest load -f backup_{management_address}.json --url https://{management_address}",
             VendorType.DELL_IDRAC: f"racadm -r {management_address} set -f backup_{management_address}.xml -t xml",
             VendorType.SUPERMICRO_BMC: f"sum -i {management_address} -c ChangeBmcCfg --file backup_{management_address}.xml",
+            VendorType.LENOVO: f"OneCli config restore --redfish --file backup_{management_address}.txt --bmc <USER>:<PASS>@{management_address}",
+            VendorType.IBM: f"Restore pre-change Redfish JSON snapshot or revert HMC mode via chhmc on {management_address}.",
         }.get(
             vendor,
             f"Apply inverse Redfish PATCH payloads from the pre-change JSON snapshot for {management_address}.",

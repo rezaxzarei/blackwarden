@@ -315,6 +315,12 @@ class RedfishTransport:
                     "DellAttributes",
                     "IPAccessControl",
                     "Syslog",
+                    "LenovoSecurity",
+                    "CiscoSecurity",
+                    "NvidiaSecurity",
+                    "BlueFieldSecurity",
+                    "HuaweiSecurity",
+                    "IbmSecurity",
                 ):
                     ref = _odata_id(link_obj)
                     if ref:
