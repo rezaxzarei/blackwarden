@@ -10,8 +10,8 @@ import { createBlackwardenClient } from "@/lib/api-client";
 import { formatRelativeDate } from "@/lib/utils";
 
 export default function DriftAndAnomaliesPage() {
-  const { demoMode } = useAppPreferences();
-  const client = createBlackwardenClient(demoMode);
+  const { demoMode, apiBaseUrl, accessToken } = useAppPreferences();
+  const client = createBlackwardenClient(demoMode, { baseUrl: apiBaseUrl, accessToken });
 
   const { data: drifts = [] } = useQuery({
     queryKey: ["drift", demoMode],
@@ -23,65 +23,58 @@ export default function DriftAndAnomaliesPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Drift &amp; Peer-Group Anomalies</h1>
-        <p className="mt-1 text-sm text-muted">
-          Deterministic baseline configuration diffs strictly separated from explainable unsupervised
-          ML peer-group and behavioral auth outliers.
-        </p>
+        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+          CONFIGURATION INTEGRITY &amp; STATISTICAL ANALYTICS
+        </div>
+        <h1 className="mt-1 text-xl font-bold tracking-[-0.025em]">
+          Drift &amp; Peer-Group Anomalies
+        </h1>
       </div>
 
-      {/* Deterministic Configuration Drift */}
+      {/* Git-Style Deterministic Configuration Drift */}
       <Card>
         <CardHeader
-          title={`Deterministic Configuration Drift (${drifts.length} device(s))`}
-          subtitle="Exact field-by-field diff against approved organizational security baselines"
-          action={<GitCompare className="h-4 w-4 text-sky-500" />}
+          eyebrow="DETERMINISTIC BASELINE DIFF"
+          title={`Configuration Drift (${drifts.length} controller(s))`}
+          subtitle="Exact canonical field changes against approved security baselines"
+          action={<GitCompare className="h-4 w-4 text-accent" />}
         />
-        <CardBody className="space-y-5">
+        <CardBody className="space-y-4">
           {drifts.map((drift) => (
-            <div key={drift.drift_id} className="rounded-lg border border-border bg-surface-elevated/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <div
+              key={drift.drift_id}
+              className="overflow-hidden rounded-chassis border border-border bg-[#0B0D11] text-[#E5E9F0]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222631] bg-[#12151C] px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <SignalTypeBadge kind="deterministic" />
-                  <span className="font-mono text-sm font-semibold">
+                  <span className="font-mono text-xs font-semibold">
                     {drift.device_label ?? drift.device_id}
                   </span>
                 </div>
-                <span className="text-xs text-muted">
-                  Detected {formatRelativeDate(drift.detected_at)}
+                <span className="font-mono text-[10px] text-[#8790A2] tabular-nums">
+                  {formatRelativeDate(drift.detected_at)}
                 </span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border text-[11px] uppercase text-muted">
-                    <tr>
-                      <th className="py-2 pr-3">Control Path</th>
-                      <th className="py-2 pr-3">Expected Baseline</th>
-                      <th className="py-2 pr-3">Observed Value</th>
-                      <th className="py-2 pr-3">Severity</th>
-                      <th className="py-2">Rationale</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {drift.changes.map((c) => (
-                      <tr key={c.field_path}>
-                        <td className="py-2.5 pr-3 font-mono font-medium">{c.field_path}</td>
-                        <td className="py-2.5 pr-3 font-mono text-emerald-600 dark:text-emerald-400">
-                          {JSON.stringify(c.expected_value)}
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-red-600 dark:text-red-400">
-                          {JSON.stringify(c.observed_value)}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <SeverityBadge severity={c.severity} />
-                        </td>
-                        <td className="py-2.5 text-muted">{c.rationale}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+
+              <div className="divide-y divide-[#1D212C] font-mono text-[11.5px]">
+                {drift.changes.map((c) => (
+                  <div key={c.field_path} className="space-y-1 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-accent">{c.field_path}</span>
+                      <SeverityBadge severity={c.severity} />
+                    </div>
+                    <div className="rounded bg-led-ok/10 px-2.5 py-1 text-led-ok">
+                      - expected: {JSON.stringify(c.expected_value)}
+                    </div>
+                    <div className="rounded bg-led-critical/10 px-2.5 py-1 text-led-critical">
+                      + observed: {JSON.stringify(c.observed_value)}
+                    </div>
+                    <div className="pt-0.5 font-sans text-[11px] text-[#9BA4B5]">{c.rationale}</div>
+                  </div>
+                ))}
               </div>
             </div>
           ))}
@@ -91,17 +84,17 @@ export default function DriftAndAnomaliesPage() {
       {/* Explainable ML Outliers */}
       <Card>
         <CardHeader
+          eyebrow="UNSUPERVISED ISOLATION FOREST + LOF &amp; SYSLOG BEHAVIOR"
           title={`Explainable ML Outliers (${outliers.length})`}
-          subtitle="IsolationForest + LOF peer-group divergence & RFC 5424 syslog behavioral bursts"
-          action={<Sparkles className="h-4 w-4 text-purple-500" />}
+          action={<Sparkles className="h-4 w-4 text-led-ml" />}
         />
         <CardBody className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-lg border border-purple-500/30 bg-purple-500/10 p-3.5 text-xs text-purple-900 dark:text-purple-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-purple-500" />
+          <div className="flex items-start gap-2.5 rounded-chassis border border-led-ml/35 bg-led-ml/10 p-3 text-xs text-foreground">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-led-ml" />
             <span>
-              <strong>Analyst Integrity Notice:</strong> Statistical anomaly scores indicate
-              deviation from peer hardware groups or historical authentication telemetry. They are
-              triage signals and <strong>never represent confirmed compromises</strong>.
+              <strong>Analyst Triage Boundary:</strong> Statistical outlier scores measure
+              divergence from homogeneous hardware peer groups or historical auth telemetry. They
+              are triage signals and <strong>never represent confirmed compromises</strong>.
             </span>
           </div>
 
@@ -109,44 +102,43 @@ export default function DriftAndAnomaliesPage() {
             {outliers.map((report) => (
               <div
                 key={report.report_id}
-                className="flex flex-col justify-between rounded-xl border border-border bg-surface-elevated/40 p-4"
+                className="flex flex-col justify-between rounded-chassis border border-border bg-surface-elevated/35 p-4"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <SignalTypeBadge kind="statistical_ml" />
-                    <span className="font-mono text-sm font-bold text-purple-600 dark:text-purple-400">
-                      {(report.anomaly_score * 100).toFixed(0)}% Outlier Score
+                    <span className="font-mono text-sm font-bold text-led-ml tabular-nums">
+                      {(report.anomaly_score * 100).toFixed(0)}% Score
                     </span>
                   </div>
                   <div>
                     <div className="font-mono text-sm font-semibold">
                       {report.device_label ?? report.device_id}
                     </div>
-                    <div className="mt-0.5 text-xs text-muted">
-                      Model: <span className="font-mono">{report.model_name}</span> (v
-                      {report.model_version}) · Cohort: {report.peer_group_label} (n=
-                      {report.peer_group_size})
+                    <div className="mt-0.5 font-mono text-[10.5px] text-muted">
+                      {report.model_name} (v{report.model_version}) · Cohort:{" "}
+                      {report.peer_group_label} (n={report.peer_group_size})
                     </div>
                   </div>
-                  <div className="space-y-2 pt-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                      Contributing Security Indicators
+                  <div className="space-y-2.5 pt-1">
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      Feature Contributions
                     </div>
                     {report.feature_attributions.map((attr) => (
                       <div key={attr.feature_name} className="space-y-1 text-xs">
                         <div className="flex items-center justify-between font-mono text-[11px]">
                           <span>{attr.feature_name}</span>
-                          <span className="text-purple-500">
-                            weight {(attr.contribution_score * 100).toFixed(0)}%
+                          <span className="text-led-ml tabular-nums">
+                            {(attr.contribution_score * 100).toFixed(0)}%
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                        <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-border">
                           <div
-                            className="h-full rounded-full bg-purple-500"
+                            className="h-full bg-led-ml"
                             style={{ width: `${Math.min(100, attr.contribution_score * 100)}%` }}
                           />
                         </div>
-                        <p className="text-muted">{attr.explanation}</p>
+                        <p className="text-[11px] text-muted">{attr.explanation}</p>
                       </div>
                     ))}
                   </div>

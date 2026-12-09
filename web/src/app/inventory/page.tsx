@@ -3,13 +3,14 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Radio, Search, Upload } from "lucide-react";
+import { ArrowUpDown, Radio, Search, Upload } from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
+import { BladeInspectorDrawer } from "@/components/blade-drawer";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { CompatibilityBadge } from "@/components/ui/badge";
+import { CompatibilityBadge, LedDot } from "@/components/ui/badge";
 import { createBlackwardenClient } from "@/lib/api-client";
 import { formatRelativeDate, VENDOR_LABELS } from "@/lib/utils";
-import type { CompatibilityTier, VendorType } from "@/lib/types";
+import type { CompatibilityTier, ServerSummary, VendorType } from "@/lib/types";
 
 export default function FleetInventoryPage() {
   const { demoMode, apiBaseUrl, accessToken } = useAppPreferences();
@@ -18,11 +19,17 @@ export default function FleetInventoryPage() {
   const [query, setQuery] = useState("");
   const [vendorFilter, setVendorFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
+  const [sortDesc, setSortDesc] = useState<boolean>(true);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [inspectedBlade, setInspectedBlade] = useState<ServerSummary | null>(null);
 
   const { data: servers = [] } = useQuery({
     queryKey: ["servers", demoMode],
     queryFn: () => client.listServers(),
+  });
+  const { data: findings = [] } = useQuery({
+    queryKey: ["findings", demoMode],
+    queryFn: () => client.listFindings(),
   });
   const { data: collectors = [] } = useQuery({
     queryKey: ["collectors", demoMode],
@@ -31,18 +38,23 @@ export default function FleetInventoryPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return servers.filter((s) => {
-      if (vendorFilter !== "all" && s.vendor !== vendorFilter) return false;
-      if (tierFilter !== "all" && s.compatibility_tier !== tierFilter) return false;
-      if (!q) return true;
-      return (
-        s.management_address.toLowerCase().includes(q) ||
-        (s.hostname ?? "").toLowerCase().includes(q) ||
-        s.hardware_generation.toLowerCase().includes(q) ||
-        s.enclave_name.toLowerCase().includes(q)
-      );
-    });
-  }, [servers, query, vendorFilter, tierFilter]);
+    return servers
+      .filter((s) => {
+        if (vendorFilter !== "all" && s.vendor !== vendorFilter) return false;
+        if (tierFilter !== "all" && s.compatibility_tier !== tierFilter) return false;
+        if (!q) return true;
+        return (
+          s.management_address.toLowerCase().includes(q) ||
+          (s.hostname ?? "").toLowerCase().includes(q) ||
+          s.hardware_generation.toLowerCase().includes(q) ||
+          s.enclave_name.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const diff = (a.latest_risk_score ?? 0) - (b.latest_risk_score ?? 0);
+        return sortDesc ? -diff : diff;
+      });
+  }, [servers, query, vendorFilter, tierFilter, sortDesc]);
 
   const handleAirGapFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -54,11 +66,13 @@ export default function FleetInventoryPage() {
         if (!demoMode) {
           const summary = await client.ingestSignedBundle(parsed);
           setUploadStatus(
-            `Ingested SignedSnapshotBundle into Live Control Plane (${String(summary.devices_processed ?? parsed.snapshots.length)} device(s), ${String(summary.critical_findings ?? 0)} critical finding(s)).`
+            `Ingested SignedSnapshotBundle into Live Control Plane (${String(
+              summary.devices_processed ?? parsed.snapshots.length
+            )} device(s), ${String(summary.critical_findings ?? 0)} critical finding(s)).`
           );
         } else {
           setUploadStatus(
-            `Validated air-gapped SignedSnapshotBundle (${parsed.snapshots.length} snapshot(s), signature present). Switch to Live API in Admin & Settings to submit directly to /api/v1/ingest/bundle.`
+            `Validated air-gapped SignedSnapshotBundle (${parsed.snapshots.length} snapshot(s), HMAC signature present). Switch to Live API in Admin & Live API to ingest.`
           );
         }
       } else {
@@ -70,58 +84,61 @@ export default function FleetInventoryPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Fleet Inventory &amp; Discovery</h1>
-          <p className="mt-1 text-sm text-muted">
-            Vendor-agnostic BMC inventory collected by isolated OOB Edge Collectors (zero raw BMC
-            credentials stored).
-          </p>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+            OOB ENCLAVE DISCOVERY
+          </div>
+          <h1 className="mt-1 text-xl font-bold tracking-[-0.025em]">
+            Fleet Inventory &amp; Edge Collectors
+          </h1>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-600 hover:bg-sky-500/25 dark:text-sky-300">
-          <Upload className="h-4 w-4" />
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-[4px] border border-accent/50 bg-accent/15 px-3 py-1.5 font-mono text-[11px] font-semibold text-accent transition-colors hover:bg-accent/25">
+          <Upload className="h-3.5 w-3.5" />
           Import Air-Gapped Bundle (.json)
           <input type="file" accept=".json" onChange={handleAirGapFile} className="sr-only" />
         </label>
       </div>
 
       {uploadStatus && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-foreground">
+        <div className="rounded-chassis border border-accent/40 bg-accent/10 px-4 py-2.5 font-mono text-xs text-foreground">
           {uploadStatus}
         </div>
       )}
 
-      {/* Collector Enclave Strip */}
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Collector Status Strip */}
+      <div className="grid gap-3 md:grid-cols-3">
         {collectors.map((coll) => (
           <Card key={coll.id}>
-            <CardBody className="flex items-start justify-between gap-3 py-4">
+            <CardBody className="flex items-start justify-between gap-3 py-3">
               <div>
-                <div className="flex items-center gap-2 text-sm font-semibold">
-                  <Radio className="h-4 w-4 text-emerald-500" />
+                <div className="flex items-center gap-2 font-mono text-xs font-semibold">
+                  <Radio className="h-3.5 w-3.5 text-led-ok" />
                   <span>{coll.name}</span>
                 </div>
-                <p className="mt-1 font-mono text-xs text-muted">Enclave: {coll.enclave_name}</p>
-                <p className="mt-1 text-xs text-muted">
-                  Mode: {coll.air_gapped_mode ? "Air-Gapped Bundle" : "Outbound mTLS/HTTPS"} ·{" "}
+                <div className="mt-1 font-mono text-[11px] text-muted">
+                  Enclave: <span className="text-foreground/85">{coll.enclave_name}</span>
+                </div>
+                <div className="mt-0.5 font-mono text-[10px] text-muted tabular-nums">
+                  {coll.air_gapped_mode ? "Air-Gapped Bundle" : "Outbound mTLS/HTTPS"} ·{" "}
                   {coll.targets_assigned} target(s)
-                </p>
+                </div>
               </div>
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                Active
+              <span className="inline-flex items-center gap-1 rounded-[4px] border border-led-ok/35 bg-led-ok/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-led-ok">
+                <LedDot tone="ok" /> Online
               </span>
             </CardBody>
           </Card>
         ))}
       </div>
 
-      {/* Filters + Inventory Table */}
+      {/* Data-Dense Sortable Inventory Table */}
       <Card>
         <CardHeader
-          title={`Managed Controllers (${filtered.length})`}
-          subtitle="Filter by vendor, compatibility tier, enclave, IP, or generation"
+          eyebrow="MANAGED CONTROLLERS"
+          title={`Bare-Metal Fleet (${filtered.length} shown)`}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
@@ -130,16 +147,16 @@ export default function FleetInventoryPage() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search IP, host, enclave..."
+                  placeholder="Filter IP, host, enclave..."
                   aria-label="Search servers"
-                  className="rounded-lg border border-border bg-surface-elevated py-1.5 pl-8 pr-3 text-xs text-foreground focus:border-sky-500 focus:outline-none"
+                  className="rounded-[4px] border border-border bg-surface-elevated py-1 pl-8 pr-2.5 font-mono text-xs text-foreground placeholder:text-muted"
                 />
               </div>
               <select
                 value={vendorFilter}
                 onChange={(e) => setVendorFilter(e.target.value)}
                 aria-label="Filter by vendor"
-                className="rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs text-foreground"
+                className="rounded-[4px] border border-border bg-surface-elevated px-2 py-1 font-mono text-xs text-foreground"
               >
                 <option value="all">All Vendors</option>
                 {(Object.keys(VENDOR_LABELS) as VendorType[]).map((v) => (
@@ -152,9 +169,9 @@ export default function FleetInventoryPage() {
                 value={tierFilter}
                 onChange={(e) => setTierFilter(e.target.value)}
                 aria-label="Filter by compatibility tier"
-                className="rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs text-foreground"
+                className="rounded-[4px] border border-border bg-surface-elevated px-2 py-1 font-mono text-xs text-foreground"
               >
-                <option value="all">All Compatibility Tiers</option>
+                <option value="all">All Tiers</option>
                 {(
                   [
                     "fully_tested",
@@ -174,71 +191,139 @@ export default function FleetInventoryPage() {
         />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-surface-elevated/60 text-[11px] uppercase tracking-wider text-muted">
+            <thead className="sticky top-0 border-b border-border bg-surface-elevated/80 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
               <tr>
-                <th className="px-5 py-3">Device / Address</th>
-                <th className="px-4 py-3">Vendor &amp; Gen</th>
-                <th className="px-4 py-3">Firmware</th>
-                <th className="px-4 py-3">Compatibility</th>
-                <th className="px-4 py-3">Enclave</th>
-                <th className="px-4 py-3">Risk Score</th>
-                <th className="px-4 py-3">Last Assessed</th>
-                <th className="px-5 py-3 text-right">Profile</th>
+                <th className="px-4 py-2.5">Controller / IP</th>
+                <th className="px-3 py-2.5">Vendor &amp; Gen</th>
+                <th className="px-3 py-2.5">Firmware</th>
+                <th className="px-3 py-2.5">Ring -3 Signals</th>
+                <th className="px-3 py-2.5">Compatibility</th>
+                <th className="px-3 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSortDesc((p) => !p)}
+                    className="inline-flex items-center gap-1 hover:text-foreground"
+                  >
+                    Risk <ArrowUpDown className="h-3 w-3" />
+                  </button>
+                </th>
+                <th className="px-3 py-2.5">Assessed</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((srv) => (
-                <tr key={srv.id} className="hover:bg-surface-elevated/40">
-                  <td className="px-5 py-3.5">
-                    <div className="font-medium text-foreground">
-                      {srv.hostname ?? srv.management_address}
-                    </div>
-                    <div className="font-mono text-[11px] text-muted">{srv.management_address}</div>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="font-medium">{VENDOR_LABELS[srv.vendor]}</div>
-                    <div className="text-muted">{srv.hardware_generation}</div>
-                  </td>
-                  <td className="px-4 py-3.5 font-mono">
-                    {srv.firmware_version}
-                    {srv.firmware_eol && (
-                      <span className="ml-1.5 rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-500">
-                        EOL
+            <tbody className="divide-y divide-border/80">
+              {filtered.map((srv) => {
+                const risk = srv.latest_risk_score ?? 0;
+                return (
+                  <tr
+                    key={srv.id}
+                    className="transition-colors hover:bg-surface-elevated/50"
+                  >
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <LedDot
+                          tone={risk >= 65 ? "critical" : risk >= 35 ? "accent" : "ok"}
+                          pulse={risk >= 65}
+                        />
+                        <div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {srv.hostname ?? srv.management_address}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted tabular-nums">
+                            {srv.management_address} · {srv.enclave_name}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="font-medium text-foreground">
+                        {VENDOR_LABELS[srv.vendor]}
+                      </div>
+                      <div className="font-mono text-[10px] text-muted">
+                        {srv.hardware_generation}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 font-mono tabular-nums">
+                      {srv.firmware_version}
+                      {srv.firmware_eol && (
+                        <span className="ml-1.5 rounded bg-led-critical/15 px-1 py-0.5 text-[9.5px] font-bold text-led-critical">
+                          EOL
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[10px]">
+                      <div className="flex flex-wrap gap-1">
+                        {srv.posture_highlights.ipmi_cipher_zero && (
+                          <span className="rounded bg-led-critical/15 px-1.5 py-0.5 font-semibold text-led-critical">
+                            IPMI-C0
+                          </span>
+                        )}
+                        {srv.posture_highlights.kcs_policy === "unrestricted_open" && (
+                          <span className="rounded bg-led-critical/15 px-1.5 py-0.5 font-semibold text-led-critical">
+                            KCS-OPEN
+                          </span>
+                        )}
+                        {srv.posture_highlights.silicon_rot_enabled === true && (
+                          <span className="rounded bg-led-ok/15 px-1.5 py-0.5 font-semibold text-led-ok">
+                            RoT
+                          </span>
+                        )}
+                        {!srv.posture_highlights.ipmi_cipher_zero &&
+                          srv.posture_highlights.kcs_policy !== "unrestricted_open" &&
+                          srv.posture_highlights.silicon_rot_enabled !== true && (
+                            <span className="text-muted">—</span>
+                          )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <CompatibilityBadge tier={srv.compatibility_tier} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`font-mono font-bold tabular-nums ${
+                          risk >= 65
+                            ? "text-led-critical"
+                            : risk >= 35
+                              ? "text-accent"
+                              : "text-led-ok"
+                        }`}
+                      >
+                        {risk.toFixed(1)}
                       </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <CompatibilityBadge tier={srv.compatibility_tier} />
-                  </td>
-                  <td className="px-4 py-3.5 font-mono text-muted">{srv.enclave_name}</td>
-                  <td className="px-4 py-3.5">
-                    <span
-                      className={
-                        (srv.latest_risk_score ?? 0) >= 50
-                          ? "font-mono font-bold text-red-500"
-                          : "font-mono font-bold text-emerald-500"
-                      }
-                    >
-                      {srv.latest_risk_score?.toFixed(1) ?? "--"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-muted">
-                    {formatRelativeDate(srv.last_assessed_at)}
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <Link
-                      href={`/inventory/${srv.id}`}
-                      className="rounded-md border border-border px-2.5 py-1 font-medium text-foreground hover:border-sky-500/50 hover:text-sky-500"
-                    >
-                      Open Profile
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[10px] text-muted tabular-nums">
+                      {formatRelativeDate(srv.last_assessed_at)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setInspectedBlade(srv)}
+                          className="rounded-[4px] border border-border bg-surface-elevated/60 px-2 py-1 font-mono text-[10px] font-medium hover:border-accent/50 hover:text-accent"
+                        >
+                          Quick View
+                        </button>
+                        <Link
+                          href={`/inventory/${srv.id}`}
+                          className="rounded-[4px] border border-border px-2 py-1 font-mono text-[10px] font-medium text-muted hover:border-border-strong hover:text-foreground"
+                        >
+                          Profile
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </Card>
+
+      <BladeInspectorDrawer
+        server={inspectedBlade}
+        findings={findings}
+        onClose={() => setInspectedBlade(null)}
+      />
     </div>
   );
 }

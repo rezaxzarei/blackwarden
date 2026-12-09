@@ -3,36 +3,86 @@
 @tailwind utilities;
 
 :root {
-  --canvas: 248 250 252;
+  --font-ibm-plex-sans: "IBM Plex Sans";
+  --font-jetbrains-mono: "JetBrains Mono";
+  --canvas: 244 245 247;
   --surface: 255 255 255;
-  --surface-elevated: 241 245 249;
-  --border: 226 232 240;
-  --foreground: 15 23 42;
-  --muted: 100 116 139;
-  --accent: 14 165 233;
+  --surface-elevated: 236 238 242;
+  --border: 215 219 227;
+  --border-strong: 189 195 207;
+  --foreground: 17 19 24;
+  --muted: 91 100 117;
+  --accent: 184 125 20;
+  --led-critical: 220 38 38;
+  --led-high: 234 88 12;
+  --led-ok: 5 150 105;
+  --led-ml: 124 58 237;
 }
 
 .dark {
-  --canvas: 9 13 22;
-  --surface: 15 23 36;
-  --surface-elevated: 22 33 52;
-  --border: 36 52 77;
-  --foreground: 241 245 249;
-  --muted: 148 163 184;
-  --accent: 56 189 248;
+  --canvas: 9 10 12;
+  --surface: 16 18 22;
+  --surface-elevated: 22 25 32;
+  --border: 34 38 49;
+  --border-strong: 52 58 74;
+  --foreground: 237 239 244;
+  --muted: 135 144 162;
+  --accent: 229 169 59;
+  --led-critical: 239 68 68;
+  --led-high: 249 115 22;
+  --led-ok: 16 185 129;
+  --led-ml: 167 139 250;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+  html:not(.dark) {
+    color-scheme: light;
+  }
   body {
-    @apply bg-canvas text-foreground antialiased selection:bg-sky-500/20;
+    @apply bg-canvas font-sans text-foreground antialiased selection:bg-accent/25;
+  }
+  *:focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
   }
 }
 
-/* Subtle SOC hero card gradient */
-.soc-gradient-card {
-  background: linear-gradient(
-    135deg,
-    rgb(var(--surface)) 0%,
-    rgb(var(--surface-elevated)) 100%
-  );
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Machined chassis panel with subtle top bevel */
+.chassis-panel {
+  @apply rounded-chassis border border-border bg-surface;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Subtle dot-grid engineering canvas texture for hero backdrop */
+.rack-grid-bg {
+  background-image: radial-gradient(rgb(var(--border)) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Controlled LED fault pulse respecting reduced-motion */
+@keyframes ledPulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(var(--led-critical) / 0.55);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 8px 2px rgb(var(--led-critical) / 0.3);
+  }
+}
+
+.led-fault-pulse {
+  animation: ledPulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led-fault-pulse {
+    animation: none;
+  }
 }

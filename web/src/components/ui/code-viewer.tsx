@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Terminal } from "lucide-react";
 import { triggerTextDownload } from "@/lib/utils";
 
 export function CodeViewer({
@@ -16,6 +16,7 @@ export function CodeViewer({
   mimeType?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const lines = content.split("\n");
 
   const handleCopy = async () => {
     try {
@@ -28,31 +29,49 @@ export function CodeViewer({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-slate-950 text-slate-100">
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-2.5">
-        <span className="font-mono text-xs font-medium text-slate-300">{title}</span>
+    <div className="overflow-hidden rounded-chassis border border-border bg-[#0B0D11] text-[#E5E9F0]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222631] bg-[#12151C] px-3.5 py-2">
         <div className="flex items-center gap-2">
+          <Terminal className="h-3.5 w-3.5 text-accent" />
+          <span className="font-mono text-[11px] font-medium text-[#C8D0DC]">{title}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#2D3342] bg-[#181C25] px-2.5 py-1 font-mono text-[11px] text-[#DCE2EC] transition-colors hover:border-accent/50 hover:text-white"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <Check className="h-3 w-3 text-led-ok" />
+            ) : (
+              <Copy className="h-3 w-3" />
+            )}
             {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"
             onClick={() => triggerTextDownload(filename, content, mimeType)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/25 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-accent/40 bg-accent/15 px-2.5 py-1 font-mono text-[11px] font-medium text-accent transition-colors hover:bg-accent/25"
           >
-            <Download className="h-3.5 w-3.5" />
-            Download
+            <Download className="h-3 w-3" />
+            Export
           </button>
         </div>
       </div>
-      <pre className="max-h-96 overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-200">
-        <code>{content}</code>
-      </pre>
+      <div className="max-h-[420px] overflow-auto py-3 font-mono text-[11.5px] leading-relaxed">
+        <table className="w-full border-collapse">
+          <tbody>
+            {lines.map((line, idx) => (
+              <tr key={idx} className="hover:bg-white/[0.03]">
+                <td className="w-10 select-none border-r border-[#1E222D] pr-3 text-right text-[10px] text-[#5B6475] tabular-nums">
+                  {idx + 1}
+                </td>
+                <td className="whitespace-pre pl-3.5 pr-4 text-[#DCE2EC]">{line || " "}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -12,6 +12,8 @@
 >
 > **Blackwarden** assesses, monitors, and hardens out-of-band (OOB) server management controllers (**HPE iLO**, **Dell iDRAC**, **Supermicro BMC**, **OpenBMC**, generic DMTF Redfish, and legacy IPMI) without bridging isolated OOB VLANs to the internet, without storing BMC credentials in the web tier, and without ever mutating production hardware automatically.
 
+![Blackwarden — Ring -3 Out-of-Band Security Console](docs/assets/dashboard-preview.png)
+
 ---
 
 ## Why Blackwarden?
