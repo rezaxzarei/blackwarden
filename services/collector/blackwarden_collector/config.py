@@ -15,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from blackwarden_core.enums import TlsPolicy, VendorType
+from blackwarden_core.enums import AssetDomain, TlsPolicy, TransportProtocol, VendorType
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +77,8 @@ class TargetSpec(BaseModel):
     ssh_port: int | None = Field(default=22, ge=1, le=65535)
     ipmi_port: int | None = Field(default=623, ge=1, le=65535)
     enclave_name: str = Field(default="default-oob", min_length=1, max_length=128)
+    asset_domain: AssetDomain = AssetDomain.COMPUTE_BMC
+    transport_protocol: TransportProtocol = TransportProtocol.REDFISH
     vendor_hint: VendorType = VendorType.UNKNOWN
     tls_policy: TlsPolicy = TlsPolicy.STRICT_SYSTEM_CA
     pinned_cert_sha256: str | None = Field(default=None, min_length=64, max_length=64)

@@ -330,8 +330,14 @@ class RemediationAsCodeGenerator:
             VendorType.LENOVO: "OneCli",
             VendorType.CISCO: "redfishtool (UCS CIMC)",
             VendorType.NVIDIA: "redfishtool / nv (NVIDIA DGX/BlueField)",
-            VendorType.HUAWEI: "redfishtool / ipmcset (Huawei iBMC)",
-            VendorType.IBM: "chhmc / redfishtool (IBM Power eBMC/HMC)",
+            VendorType.HUAWEI: "redfishtool / ipmcset (Huawei iBMC/OceanStor)",
+            VendorType.IBM: "chhmc / svctask (IBM Power/FlashSystem)",
+            VendorType.NETAPP: "ONTAP CLI (ssh)",
+            VendorType.PURE_STORAGE: "Pure CLI (purearray/pureadmin)",
+            VendorType.BROADCOM_BROCADE: "Brocade FOS CLI",
+            VendorType.SEAGATE: "CORVAULT CLI / Redfish",
+            VendorType.DELL_INFRA: "Dell PowerStore CLI (pstcli)",
+            VendorType.HPE_INFRA: "HPE Alletra CLI",
         }.get(vendor, "redfishtool")
 
         lines = [
@@ -364,6 +370,18 @@ class RemediationAsCodeGenerator:
         elif vendor == VendorType.LENOVO:
             lines.append(
                 'run_cmd OneCli config save --redfish --bmc "${BMC_CHANGE_ADMIN_USER}:${BMC_CHANGE_ADMIN_PASS}@${BMC_HOST}" --file "backup_${BMC_HOST}.txt"'
+            )
+        elif vendor == VendorType.NETAPP:
+            lines.append(
+                'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "system configuration backup create -node local -backup-name pre_hardening_backup"'
+            )
+        elif vendor == VendorType.PURE_STORAGE:
+            lines.append(
+                'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "pureconfig list > backup_${BMC_HOST}.txt"'
+            )
+        elif vendor == VendorType.BROADCOM_BROCADE:
+            lines.append(
+                'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configupload -all -p scp"'
             )
         elif vendor == VendorType.IBM:
             lines.append(
@@ -427,6 +445,34 @@ class RemediationAsCodeGenerator:
                 lines.append(
                     'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /redfish/v1/Managers/bmc/NetworkProtocol --data \'{"IPMI": {"ProtocolEnabled": false}}\''
                 )
+            elif vendor == VendorType.NETAPP and f.rule_id == "STOR-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "volume snapshot-locking modify -vserver * -volume * -enabled true"'
+                )
+            elif vendor == VendorType.NETAPP and f.rule_id == "STOR-002":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "security multi-admin-verify modify -enabled true -required-approvers 2"'
+                )
+            elif vendor == VendorType.PURE_STORAGE and f.rule_id == "STOR-001":
+                lines.append(
+                    "# Open Pure Support / Multi-Party ticket to enable SafeMode eradication lock (minimum 7d-30d retention):\n"
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "purearray setattr --eradication-delay 14d"'
+                )
+            elif vendor == VendorType.BROADCOM_BROCADE and f.rule_id == "STOR-004":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "defzone --noaccess && cfgsave"'
+                )
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "secauthsecret --set && authutil --set -a dhchap"'
+                )
+            elif vendor == VendorType.BROADCOM_BROCADE and f.rule_id == "BMC-NET-002":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "snmpconfig --set snmpv3"'
+                )
+            elif vendor == VendorType.SEAGATE and f.rule_id == "STOR-005":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "set protocols debug disabled"'
+                )
             else:
                 lines.append(f"# Review & apply via {tool_name}: {f.remediation_recommendation}")
         return "\n".join(lines) + "\n"
@@ -442,6 +488,9 @@ class RemediationAsCodeGenerator:
             VendorType.DELL_IDRAC: f"racadm -r {management_address} set -f backup_{management_address}.xml -t xml",
             VendorType.SUPERMICRO_BMC: f"sum -i {management_address} -c ChangeBmcCfg --file backup_{management_address}.xml",
             VendorType.LENOVO: f"OneCli config restore --redfish --file backup_{management_address}.txt --bmc <USER>:<PASS>@{management_address}",
+            VendorType.NETAPP: f"ssh <ADMIN>@{management_address} 'system configuration recovery cluster -backup pre_hardening_backup'",
+            VendorType.PURE_STORAGE: f"Review backup_{management_address}.txt and adjust non-locked settings via purearray/pureadmin CLI.",
+            VendorType.BROADCOM_BROCADE: f"ssh <ADMIN>@{management_address} 'configdownload -all -p scp'",
             VendorType.IBM: f"Restore pre-change Redfish JSON snapshot or revert HMC mode via chhmc on {management_address}.",
         }.get(
             vendor,

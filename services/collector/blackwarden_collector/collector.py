@@ -14,6 +14,7 @@ from blackwarden_collector.config import (
     TargetSpec,
 )
 from blackwarden_collector.profiles import resolve_oem_profile
+from blackwarden_collector.profiles.storage import resolve_storage_rest_normalizer
 from blackwarden_collector.scheduler import SessionSafeScheduler
 from blackwarden_collector.security import TargetAllowlistGuard
 from blackwarden_collector.tls import EnterpriseTlsManager, PassiveTlsInspection
@@ -23,10 +24,12 @@ from blackwarden_collector.transports import (
     IpmiProbeTransport,
     PassiveNetworkProbe,
     RawRedfishCollection,
+    RawRestCollection,
     RedfishTransport,
     SshBannerResult,
+    VendorRestTransport,
 )
-from blackwarden_core.enums import TlsPolicy
+from blackwarden_core.enums import AssetDomain, TlsPolicy, TransportProtocol
 from blackwarden_core.findings import SignedSnapshotBundle
 from blackwarden_core.posture import CanonicalBmcPosture
 from blackwarden_core.registry import CompatibilityRegistry
@@ -56,6 +59,7 @@ class EdgeCollector:
             cooldown_seconds=config.circuit_breaker_cooldown_seconds,
         )
         self._redfish = RedfishTransport(timeout_seconds=config.request_timeout_seconds)
+        self._vendor_rest = VendorRestTransport(timeout_seconds=config.request_timeout_seconds)
         self._ipmi = IpmiProbeTransport(timeout_seconds=min(config.request_timeout_seconds, 2.5))
         self._net_probe = PassiveNetworkProbe(
             timeout_seconds=min(config.request_timeout_seconds, 3.0)
@@ -111,25 +115,12 @@ class EdgeCollector:
         if target.secret_ref:
             credential = self._secret_provider.resolve(target.secret_ref)
 
-        # 4. Read-only Redfish sweep (with guaranteed session teardown)
-        redfish_raw: RawRedfishCollection | None = None
-        if tls_inspection is not None:
-            ssl_ctx = self._tls_manager.build_client_ssl_context(
-                tls_policy=target.tls_policy,
-                pinned_cert_sha256=target.pinned_cert_sha256,
-            )
-            redfish_raw = await self._redfish.collect(
-                host_ip=validated_ip,
-                port=target.https_port,
-                ssl_context=ssl_ctx,
-                credential=credential,
-                server_hostname=target.management_address,
-            )
-
-        # 5. Optional read-only IPMI / HTTP redirect / SSH banner probes
-        ipmi_result: IpmiProbeResult | None = None
-        if target.enable_ipmi_probe and target.ipmi_port is not None:
-            ipmi_result = await self._ipmi.probe(host_ip=validated_ip, port=target.ipmi_port)
+        # 4. Dispatch to either Vendor REST/RESTCONF/eAPI or DMTF Redfish/Swordfish
+        use_vendor_rest = target.transport_protocol in (
+            TransportProtocol.VENDOR_REST_API,
+            TransportProtocol.RESTCONF_YANG,
+            TransportProtocol.ARISTA_EAPI,
+        )
 
         http_result: HttpExposureResult | None = None
         ssh_result: SshBannerResult | None = None
@@ -143,18 +134,72 @@ class EdgeCollector:
                     host_ip=validated_ip, ssh_port=target.ssh_port
                 )
 
-        # 6. Normalize via vendor OEM profile
-        profile = resolve_oem_profile(raw=redfish_raw, vendor_hint=target.vendor_hint)
-        posture = profile.normalize(
-            collector_id=str(self._config.collector_id),
-            target=target,
-            redfish=redfish_raw,
-            tls_inspection=tls_inspection,
-            pin_matched=pin_matched,
-            ipmi_result=ipmi_result,
-            http_result=http_result,
-            ssh_result=ssh_result,
-        )
+        if use_vendor_rest:
+            rest_normalizer = (
+                resolve_storage_rest_normalizer(target.vendor_hint)
+                if target.asset_domain == AssetDomain.STORAGE_SAN
+                else None
+            )
+            if rest_normalizer is None:
+                raise ValueError(
+                    f"No REST normalizer registered for domain={target.asset_domain.value}, "
+                    f"vendor={target.vendor_hint.value}"
+                )
+            rest_raw = RawRestCollection()
+            if tls_inspection is not None:
+                ssl_ctx = self._tls_manager.build_client_ssl_context(
+                    tls_policy=target.tls_policy,
+                    pinned_cert_sha256=target.pinned_cert_sha256,
+                )
+                rest_raw = await self._vendor_rest.collect(
+                    host_ip=validated_ip,
+                    port=target.https_port,
+                    ssl_context=ssl_ctx,
+                    endpoints=rest_normalizer.endpoint_specs(),
+                    auth=rest_normalizer.auth_spec(),
+                    credential=credential,
+                    server_hostname=target.management_address,
+                    extra_headers=rest_normalizer.extra_headers(),
+                )
+            posture = rest_normalizer.normalize(
+                collector_id=str(self._config.collector_id),
+                target=target,
+                raw=rest_raw,
+                tls_inspection=tls_inspection,
+                pin_matched=pin_matched,
+                http_result=http_result,
+                ssh_result=ssh_result,
+            )
+        else:
+            redfish_raw: RawRedfishCollection | None = None
+            if tls_inspection is not None:
+                ssl_ctx = self._tls_manager.build_client_ssl_context(
+                    tls_policy=target.tls_policy,
+                    pinned_cert_sha256=target.pinned_cert_sha256,
+                )
+                redfish_raw = await self._redfish.collect(
+                    host_ip=validated_ip,
+                    port=target.https_port,
+                    ssl_context=ssl_ctx,
+                    credential=credential,
+                    server_hostname=target.management_address,
+                )
+
+            ipmi_result: IpmiProbeResult | None = None
+            if target.enable_ipmi_probe and target.ipmi_port is not None:
+                ipmi_result = await self._ipmi.probe(host_ip=validated_ip, port=target.ipmi_port)
+
+            profile = resolve_oem_profile(raw=redfish_raw, vendor_hint=target.vendor_hint)
+            posture = profile.normalize(
+                collector_id=str(self._config.collector_id),
+                target=target,
+                redfish=redfish_raw,
+                tls_inspection=tls_inspection,
+                pin_matched=pin_matched,
+                ipmi_result=ipmi_result,
+                http_result=http_result,
+                ssh_result=ssh_result,
+            )
 
         # 7. Enrich compatibility tier & EOL metadata from Git-managed YAML registry
         if self._registry is not None:

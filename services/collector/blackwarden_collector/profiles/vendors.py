@@ -10,8 +10,8 @@ from typing import Any
 
 from blackwarden_collector.profiles.base import BaseOemProfile
 from blackwarden_collector.transports.redfish import RawRedfishCollection
-from blackwarden_core.enums import AssetDomain, HostInterfacePolicy, VendorType
-from blackwarden_core.posture import CanonicalBmcPosture
+from blackwarden_core.enums import AssetDomain, HostInterfacePolicy, TransportProtocol, VendorType
+from blackwarden_core.posture import CanonicalBmcPosture, StorageSecurityPosture
 
 
 class HpeIloProfile(BaseOemProfile):
@@ -371,6 +371,53 @@ class IbmEbmcProfile(BaseOemProfile):
             posture.ipmi.ipmi_over_lan_enabled = not sec["IpmiPolicyDisabled"]
 
 
+class SeagateCorvaultProfile(BaseOemProfile):
+    """Normalizes Seagate Exos CORVAULT / Exos X Redfish & SNIA Swordfish telemetry."""
+
+    vendor = VendorType.SEAGATE
+    default_product_family = "Seagate Exos CORVAULT / Exos X"
+
+    def detect_generation(self, raw: RawRedfishCollection) -> str:
+        return "CORVAULT 4U106 / Exos X"
+
+    def apply_oem_overrides(
+        self,
+        *,
+        posture: CanonicalBmcPosture,
+        raw: RawRedfishCollection,
+    ) -> None:
+        posture.identity.asset_domain = AssetDomain.STORAGE_SAN
+        posture.identity.device_role = "storage_enclosure"
+        if TransportProtocol.SWORDFISH not in posture.transports_used:
+            posture.transports_used.append(TransportProtocol.SWORDFISH)
+        sec = _merged_oem_section(raw, "Seagate", "Seagate.SeagateSecurity")
+
+        mfg_disabled = sec.get("ManufacturingPortDisabled")
+        usb_disabled = sec.get("USBServicePortDisabled")
+        ports_locked: bool | None = None
+        if isinstance(mfg_disabled, bool) or isinstance(usb_disabled, bool):
+            ports_locked = bool(mfg_disabled is not False and usb_disabled is not False)
+
+        posture.storage_security = StorageSecurityPosture(
+            data_at_rest_encryption_enabled=(
+                sec["SEDEncryptionEnabled"]
+                if isinstance(sec.get("SEDEncryptionEnabled"), bool)
+                else None
+            ),
+            external_kmip_enabled=(
+                sec["ExternalKMIPEnabled"]
+                if isinstance(sec.get("ExternalKMIPEnabled"), bool)
+                else None
+            ),
+            oob_sp_isolated=(
+                sec["OobManagementIsolated"]
+                if isinstance(sec.get("OobManagementIsolated"), bool)
+                else None
+            ),
+            manufacturing_or_usb_port_disabled=ports_locked,
+        )
+
+
 class OpenBmcProfile(BaseOemProfile):
     """Normalizes OpenBMC (`bmcweb`) Redfish telemetry."""
 
@@ -417,6 +464,7 @@ def resolve_oem_profile(
         VendorType.NVIDIA: NvidiaBmcDpuProfile,
         VendorType.HUAWEI: HuaweiIbmcProfile,
         VendorType.IBM: IbmEbmcProfile,
+        VendorType.SEAGATE: SeagateCorvaultProfile,
         VendorType.OPENBMC: OpenBmcProfile,
     }
     cls = profile_map.get(effective, GenericRedfishProfile)
@@ -453,6 +501,8 @@ def _detect_vendor_from_redfish(raw: RawRedfishCollection) -> VendorType:
         return VendorType.HUAWEI
     if "ibm" in oem_keys or "ibm" in model_text or "ebmc" in model_text:
         return VendorType.IBM
+    if "seagate" in oem_keys or "seagate" in model_text or "corvault" in model_text:
+        return VendorType.SEAGATE
     if "openbmc" in oem_keys or "openbmc" in model_text:
         return VendorType.OPENBMC
     return VendorType.UNKNOWN

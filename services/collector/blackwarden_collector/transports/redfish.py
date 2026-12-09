@@ -321,6 +321,7 @@ class RedfishTransport:
                     "BlueFieldSecurity",
                     "HuaweiSecurity",
                     "IbmSecurity",
+                    "SeagateSecurity",
                 ):
                     ref = _odata_id(link_obj)
                     if ref:

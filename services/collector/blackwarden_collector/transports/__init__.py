@@ -11,6 +11,12 @@ from blackwarden_collector.transports.redfish import (
     ReadOnlyGuardError,
     RedfishTransport,
 )
+from blackwarden_collector.transports.vendor_rest import (
+    RawRestCollection,
+    RestAuthSpec,
+    RestEndpointSpec,
+    VendorRestTransport,
+)
 
 __all__ = [
     "HttpExposureResult",
@@ -18,7 +24,11 @@ __all__ = [
     "IpmiProbeTransport",
     "PassiveNetworkProbe",
     "RawRedfishCollection",
+    "RawRestCollection",
     "ReadOnlyGuardError",
     "RedfishTransport",
+    "RestAuthSpec",
+    "RestEndpointSpec",
     "SshBannerResult",
+    "VendorRestTransport",
 ]
