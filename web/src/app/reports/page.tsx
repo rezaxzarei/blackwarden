@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileCode2, FileSpreadsheet, FileText, Link2 } from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
@@ -15,16 +15,21 @@ import {
 } from "@/lib/utils";
 
 export default function ReportsAndAuditPage() {
-  const { demoMode, apiBaseUrl, accessToken } = useAppPreferences();
-  const client = createBlackwardenClient(demoMode, { baseUrl: apiBaseUrl, accessToken });
+  const { apiBaseUrl, accessToken, isAuthenticated } = useAppPreferences();
+  const client = useMemo(
+    () => createBlackwardenClient({ baseUrl: apiBaseUrl, accessToken: accessToken ?? undefined }),
+    [apiBaseUrl, accessToken]
+  );
 
   const { data: findings = [] } = useQuery({
-    queryKey: ["findings", demoMode],
+    queryKey: ["findings", apiBaseUrl, accessToken],
     queryFn: () => client.listFindings(),
+    enabled: isAuthenticated,
   });
   const { data: auditLogs = [] } = useQuery({
-    queryKey: ["audit-logs", demoMode],
+    queryKey: ["audit-logs", apiBaseUrl, accessToken],
     queryFn: () => client.listAuditLogs(),
+    enabled: isAuthenticated,
   });
 
   return (
@@ -126,7 +131,7 @@ export default function ReportsAndAuditPage() {
       <Card>
         <CardHeader
           eyebrow="APPEND-ONLY TAMPER-EVIDENT LEDGER"
-          title="SHA-256 Hash-Chained Audit Log"
+          title={`SHA-256 Hash-Chained Audit Log (${auditLogs.length})`}
           subtitle="Each event binds cryptographically to prev_hash -> event_hash"
           action={
             <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-ok/40 bg-led-ok/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-led-ok">
@@ -135,34 +140,40 @@ export default function ReportsAndAuditPage() {
           }
         />
         <CardBody className="space-y-3">
-          {auditLogs.map((ev, idx) => (
-            <div
-              key={ev.id}
-              className="relative rounded-chassis border border-border bg-surface-elevated/35 p-3.5 font-mono text-xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted tabular-nums">
-                    #{idx + 1}
-                  </span>
-                  <span className="font-semibold text-accent">{ev.action}</span>
-                  <span className="text-[11px] text-muted">
-                    ({ev.actor_type} · {ev.resource_type}
-                    {ev.resource_id ? `:${ev.resource_id}` : ""})
+          {auditLogs.length === 0 ? (
+            <div className="py-8 text-center font-mono text-xs text-muted">
+              No audit events recorded or insufficient permission (`audit:read` required).
+            </div>
+          ) : (
+            auditLogs.map((ev, idx) => (
+              <div
+                key={ev.id}
+                className="relative rounded-chassis border border-border bg-surface-elevated/35 p-3.5 font-mono text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted tabular-nums">
+                      #{idx + 1}
+                    </span>
+                    <span className="font-semibold text-accent">{ev.action}</span>
+                    <span className="text-[11px] text-muted">
+                      ({ev.actor_type} · {ev.resource_type}
+                      {ev.resource_id ? `:${ev.resource_id}` : ""})
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-muted tabular-nums">
+                    {formatRelativeDate(ev.created_at)}
                   </span>
                 </div>
-                <span className="text-[10px] text-muted tabular-nums">
-                  {formatRelativeDate(ev.created_at)}
-                </span>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[10.5px] text-muted">
+                  <Link2 className="h-3 w-3 text-led-ok" />
+                  <span>prev: {ev.prev_hash.slice(0, 16)}…</span>
+                  <span>&rarr;</span>
+                  <span className="text-foreground">hash: {ev.event_hash.slice(0, 24)}…</span>
+                </div>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10.5px] text-muted">
-                <Link2 className="h-3 w-3 text-led-ok" />
-                <span>prev: {ev.prev_hash.slice(0, 16)}…</span>
-                <span>&rarr;</span>
-                <span className="text-foreground">hash: {ev.event_hash.slice(0, 24)}…</span>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </CardBody>
       </Card>
     </div>

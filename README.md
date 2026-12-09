@@ -28,34 +28,41 @@ Blackwarden is architected specifically for real bare-metal data centers:
 - **32-Rule Policy-as-Code Engine (Vendor-Agnostic):** Normalizes HPE iLO, Dell iDRAC, Supermicro, and OpenBMC telemetry into one strict Pydantic v2 `CanonicalBmcPosture` schema and audits **IPMI Cipher Suite 0 (CVE-2013-4786)**, **Ring -3 Host-to-BMC pivots (KCS / OS-to-BMC USB NIC)**, **Silicon Root of Trust / Dell System Lockdown**, plaintext LDAP, expired/weak TLS, EOL firmware, and collector least-privilege self-hygiene.
 - **Deterministic Core + Explainable Peer-Group Analytics:** Risk scoring, baseline/snapshot drift, and **NIST SP 800-53 / CIS v8 / DISA STIG** compliance are 100% deterministic. Unsupervised `IsolationForest` + `LOF` peer-group outlier detection and RFC 5424 syslog behavioral burst analytics are cleanly separated from deterministic findings and never mislabeled as confirmed compromises.
 - **Remediation-as-Code First:** Generates parameterized, dry-run-ready **Ansible playbooks**, vendor CLI scripts (`ilorest`, `racadm`, `sum`, `redfishtool`), and Redfish `PATCH` diffs with pre-change backup and rollback guidance.
-- **Modern SOC Dashboard (`web/`):** Next.js 15 + TypeScript + Tailwind CSS + Recharts + TanStack Query featuring **8 unified views**, dark/light themes, SARIF 2.1.0 / OWASP-safe CSV / JSON exports, live JWT auth, and a clearly badged **Synthetic Demo Mode**.
+- **Enterprise SOC Console & RBAC (`web/`):** Next.js 15 + TypeScript + Tailwind CSS + Recharts + TanStack Query featuring **Argon2id + HS256 JWT login & first-run organization bootstrap (`/login`)**, **Admin User Management & RBAC provisioning (`/users`)**, interactive bare-metal Rack Elevation, dark/light themes, SHA-256 hash-chained audit logs, and SARIF 2.1.0 / OWASP-safe CSV / JSON exports.
 
 ---
 
-## 10-Second Try-It (Self-Contained 4-Vendor Mock BMC Lab)
-
-No physical servers required—run a live HTTPS Redfish + UDP RMCP+ IPMI sweep against simulated HPE iLO 6, Dell iDRAC 9, Supermicro X13 (Cipher Suite 0), and OpenBMC controllers:
+## Quick Start (Production Stack via Docker Compose)
 
 ```bash
 git clone https://github.com/rezool/blackwarden.git
 cd blackwarden
-uv sync --dev
-uv run python -m blackwarden_collector.cli --demo-mock-lab --out /tmp/mock-oob-bundle.json
-```
-
-### Launch the Enterprise SOC Dashboard
-
-```bash
-cd web && npm ci && npm run dev
-# Open http://localhost:3000 (Synthetic Demo Mode active out of the box)
-```
-
-### Full Stack via Docker Compose
-
-```bash
 cp .env.example .env
+# Edit .env to set strong POSTGRES_PASSWORD and BLACKWARDEN_JWT_SECRET
 docker compose up -d --build
-# Dashboard: http://localhost:3000 | Control Plane API: http://localhost:8000/api/docs
+```
+
+1. Open **http://localhost:3000/login** and switch to **Initial Setup** to create your organization and primary Administrator account (`POST /api/v1/auth/bootstrap`).
+2. Provision additional operators with least-privilege roles (`admin`, `security_engineer`, `auditor`, `viewer`) in **User Management (`/users`)**.
+3. Register an OOB Edge Collector in **Fleet Inventory (`/inventory`)** to obtain its one-time HMAC-SHA256 signing key, or import a signed air-gapped `.json` snapshot bundle.
+
+### Local Development Setup
+
+```bash
+# Backend Control Plane API (port 8000)
+uv sync --dev
+uv run uvicorn blackwarden_control.api.app:create_app --factory --host 127.0.0.1 --port 8000
+
+# Frontend Console (port 3000)
+cd web && npm ci && npm run dev
+```
+
+### Optional Local 4-Vendor Mock BMC Lab (Collector Testing)
+
+Validate the Edge Collector locally against ephemeral simulated HPE iLO 6, Dell iDRAC 9, Supermicro X13 (Cipher Suite 0), and OpenBMC targets without physical servers:
+
+```bash
+uv run python -m blackwarden_collector.cli --demo-mock-lab --out /tmp/mock-oob-bundle.json
 ```
 
 ---
@@ -87,6 +94,14 @@ Profiles are Git-versioned in `registry/vendors/*.yaml` and decoupled from dynam
 - [Security & Authorized-Use Policy](SECURITY.md)
 - [Contributing Guidelines](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+
+## Author & Maintainer
+
+Created and maintained by **Reza Zarei**:
+
+- **GitHub:** [github.com/rezool](https://github.com/rezool)
+- **LinkedIn:** [linkedin.com/in/rezaxzarei](https://www.linkedin.com/in/rezaxzarei)
+- **Telegram:** [@rezaxzarei](https://t.me/rezaxzarei)
 
 ## Authorized Defensive Use & License
 

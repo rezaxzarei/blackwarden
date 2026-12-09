@@ -1,49 +1,50 @@
 /**
- * Typed Control Plane REST API client with explicit Synthetic Demo Mode support.
+ * Typed production REST API client for the Blackwarden Control Plane.
  */
 
-import {
-  DEMO_AUDIT_LOGS,
-  DEMO_COLLECTORS,
-  DEMO_COMPLIANCE,
-  DEMO_DRIFT_REPORTS,
-  DEMO_FINDINGS,
-  DEMO_ML_OUTLIERS,
-  DEMO_OVERVIEW,
-  DEMO_REMEDIATION_PLANS,
-  DEMO_RISK_TREND,
-  DEMO_SERVERS,
-} from "@/lib/demo-data";
 import type {
   AuditEvent,
+  BootstrapPayload,
+  BootstrapResponse,
   CollectorStatus,
   ConfigurationDriftReport,
+  CreateUserPayload,
+  CurrentUser,
   ExecutiveOverview,
   FrameworkComplianceReport,
+  LoginPayload,
   MlOutlierReport,
+  RemediationFormat,
   RemediationPlan,
-  RiskTrendPoint,
   SecurityFinding,
   ServerSummary,
+  UpdateUserPayload,
+  UserAccount,
 } from "@/lib/types";
 
 export interface ApiClientConfig {
   baseUrl: string;
-  accessToken?: string;
-  demoMode: boolean;
+  accessToken?: string | null;
   timeoutMs?: number;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export class BlackwardenApiClient {
   private readonly baseUrl: string;
   private readonly accessToken?: string;
-  private readonly demoMode: boolean;
   private readonly timeoutMs: number;
 
   constructor(config: ApiClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
-    this.accessToken = config.accessToken;
-    this.demoMode = config.demoMode;
+    this.accessToken = config.accessToken ?? undefined;
     this.timeoutMs = config.timeoutMs ?? 8000;
   }
 
@@ -62,7 +63,17 @@ export class BlackwardenApiClient {
         signal: controller.signal,
       });
       if (!resp.ok) {
-        throw new Error(`Control Plane API error ${resp.status} on ${path}`);
+        let detail = `API error ${resp.status}`;
+        try {
+          const body = (await resp.json()) as { detail?: string };
+          if (typeof body.detail === "string") detail = body.detail;
+        } catch {
+          // ignore non-JSON error bodies
+        }
+        throw new ApiError(resp.status, detail);
+      }
+      if (resp.status === 204) {
+        return undefined as T;
       }
       return (await resp.json()) as T;
     } finally {
@@ -70,69 +81,95 @@ export class BlackwardenApiClient {
     }
   }
 
+  // --- Authentication & Bootstrap ---
+
+  async bootstrap(payload: BootstrapPayload): Promise<BootstrapResponse> {
+    return this.request<BootstrapResponse>("/api/v1/auth/bootstrap", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async login(payload: LoginPayload): Promise<{ access_token: string; token_type: string }> {
+    const cleanPayload: Record<string, string> = {
+      email: payload.email,
+      password: payload.password,
+    };
+    if (payload.organization_id && payload.organization_id.trim()) {
+      cleanPayload.organization_id = payload.organization_id.trim();
+    }
+    return this.request<{ access_token: string; token_type: string }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify(cleanPayload),
+    });
+  }
+
+  async logout(): Promise<void> {
+    await this.request<void>("/api/v1/auth/logout", { method: "POST" });
+  }
+
+  async getCurrentUser(): Promise<CurrentUser> {
+    return this.request<CurrentUser>("/api/v1/auth/me");
+  }
+
+  // --- Admin User Management ---
+
+  async listUsers(): Promise<UserAccount[]> {
+    return this.request<UserAccount[]>("/api/v1/users");
+  }
+
+  async createUser(payload: CreateUserPayload): Promise<UserAccount> {
+    return this.request<UserAccount>("/api/v1/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateUser(userId: string, payload: UpdateUserPayload): Promise<UserAccount> {
+    return this.request<UserAccount>(`/api/v1/users/${encodeURIComponent(userId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    await this.request<void>(`/api/v1/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // --- Fleet, Posture, Collectors & Ingestion ---
+
   async getOverview(): Promise<ExecutiveOverview> {
-    if (this.demoMode) return DEMO_OVERVIEW;
     return this.request<ExecutiveOverview>("/api/v1/overview");
   }
 
-  async getRiskTrend(): Promise<RiskTrendPoint[]> {
-    return DEMO_RISK_TREND;
-  }
-
   async listServers(): Promise<ServerSummary[]> {
-    if (this.demoMode) return DEMO_SERVERS;
     return this.request<ServerSummary[]>("/api/v1/servers");
   }
 
   async getServer(id: string): Promise<ServerSummary | null> {
-    if (this.demoMode) {
-      return DEMO_SERVERS.find((s) => s.id === id) ?? null;
+    try {
+      return await this.request<ServerSummary>(`/api/v1/servers/${encodeURIComponent(id)}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
     }
-    return this.request<ServerSummary>(`/api/v1/servers/${encodeURIComponent(id)}`);
   }
 
-  async listFindings(): Promise<SecurityFinding[]> {
-    if (this.demoMode) return DEMO_FINDINGS;
-    return this.request<SecurityFinding[]>("/api/v1/findings");
+  async listCollectors(): Promise<CollectorStatus[]> {
+    return this.request<CollectorStatus[]>("/api/v1/collectors");
   }
 
-  async listDriftReports(): Promise<ConfigurationDriftReport[]> {
-    if (this.demoMode) return DEMO_DRIFT_REPORTS;
-    return this.request<ConfigurationDriftReport[]>("/api/v1/drift");
-  }
-
-  async listMlOutliers(): Promise<MlOutlierReport[]> {
-    if (this.demoMode) return DEMO_ML_OUTLIERS;
-    return this.request<MlOutlierReport[]>("/api/v1/analytics/outliers");
-  }
-
-  async listCompliance(): Promise<FrameworkComplianceReport[]> {
-    if (this.demoMode) return DEMO_COMPLIANCE;
-    return this.request<FrameworkComplianceReport[]>("/api/v1/compliance");
-  }
-
-  async listRemediationPlans(): Promise<RemediationPlan[]> {
-    if (this.demoMode) return DEMO_REMEDIATION_PLANS;
-    return this.request<RemediationPlan[]>("/api/v1/remediation/plans");
-  }
-
-  async listAuditLogs(): Promise<AuditEvent[]> {
-    if (this.demoMode) return DEMO_AUDIT_LOGS;
-    return this.request<AuditEvent[]>("/api/v1/audit-logs");
-  }
-
-  async login(payload: {
-    organization_id: string;
-    email: string;
-    password: string;
-  }): Promise<{ access_token: string; token_type: string }> {
-    return this.request<{ access_token: string; token_type: string }>(
-      "/api/v1/auth/login",
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
+  async registerCollector(payload: {
+    name: string;
+    enclave_name: string;
+    signing_secret: string;
+  }): Promise<CollectorStatus> {
+    return this.request<CollectorStatus>("/api/v1/collectors", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   }
 
   async ingestSignedBundle(bundle: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -142,22 +179,53 @@ export class BlackwardenApiClient {
     });
   }
 
-  async listCollectors(): Promise<CollectorStatus[]> {
-    return DEMO_COLLECTORS;
+  // --- Findings, Drift, ML Outliers, Compliance, Remediation & Audit ---
+
+  async listFindings(): Promise<SecurityFinding[]> {
+    return this.request<SecurityFinding[]>("/api/v1/findings");
+  }
+
+  async listDriftReports(): Promise<ConfigurationDriftReport[]> {
+    return this.request<ConfigurationDriftReport[]>("/api/v1/drift");
+  }
+
+  async listMlOutliers(): Promise<MlOutlierReport[]> {
+    return this.request<MlOutlierReport[]>("/api/v1/analytics/outliers");
+  }
+
+  async listCompliance(): Promise<FrameworkComplianceReport[]> {
+    return this.request<FrameworkComplianceReport[]>("/api/v1/compliance");
+  }
+
+  async listRemediationPlans(): Promise<RemediationPlan[]> {
+    return this.request<RemediationPlan[]>("/api/v1/remediation/plans");
+  }
+
+  async generateRemediationPlan(
+    serverId: string,
+    artifactFormat: RemediationFormat
+  ): Promise<RemediationPlan> {
+    return this.request<RemediationPlan>("/api/v1/remediation/generate", {
+      method: "POST",
+      body: JSON.stringify({ server_id: serverId, artifact_format: artifactFormat }),
+    });
+  }
+
+  async listAuditLogs(): Promise<AuditEvent[]> {
+    return this.request<AuditEvent[]>("/api/v1/audit-logs");
   }
 }
 
-export function createBlackwardenClient(
-  demoMode = true,
-  options?: { baseUrl?: string; accessToken?: string | null }
-): BlackwardenApiClient {
+export function createBlackwardenClient(options?: {
+  baseUrl?: string;
+  accessToken?: string | null;
+}): BlackwardenApiClient {
   const baseUrl =
     options?.baseUrl ??
     process.env.NEXT_PUBLIC_BLACKWARDEN_API_URL ??
     "http://127.0.0.1:8000";
   return new BlackwardenApiClient({
     baseUrl,
-    demoMode,
     accessToken: options?.accessToken ?? undefined,
   });
 }

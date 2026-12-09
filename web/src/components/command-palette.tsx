@@ -2,8 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Command, Search, Server, ShieldAlert, ArrowRight } from "lucide-react";
-import { DEMO_FINDINGS, DEMO_SERVERS } from "@/lib/demo-data";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Command, Search, Server, ShieldAlert } from "lucide-react";
+import { useAppPreferences } from "@/components/providers";
+import { createBlackwardenClient } from "@/lib/api-client";
 import { VENDOR_LABELS } from "@/lib/utils";
 
 interface PaletteItem {
@@ -16,12 +18,55 @@ interface PaletteItem {
 
 const ROUTE_ITEMS: PaletteItem[] = [
   { id: "r-home", group: "Navigate", label: "Executive Command", meta: "/", href: "/" },
-  { id: "r-inv", group: "Navigate", label: "Fleet Inventory & Discovery", meta: "/inventory", href: "/inventory" },
-  { id: "r-find", group: "Navigate", label: "Findings & Firmware Lifecycle", meta: "/findings", href: "/findings" },
-  { id: "r-anom", group: "Navigate", label: "Drift & Peer-Group ML Outliers", meta: "/anomalies", href: "/anomalies" },
-  { id: "r-hard", group: "Navigate", label: "Hardening & Compliance Center", meta: "/hardening", href: "/hardening" },
-  { id: "r-rep", group: "Navigate", label: "Reports & Audit Hash Chain", meta: "/reports", href: "/reports" },
-  { id: "r-set", group: "Navigate", label: "Administration & Live API Auth", meta: "/settings", href: "/settings" },
+  {
+    id: "r-inv",
+    group: "Navigate",
+    label: "Fleet Inventory & Collectors",
+    meta: "/inventory",
+    href: "/inventory",
+  },
+  {
+    id: "r-find",
+    group: "Navigate",
+    label: "Findings & Firmware Lifecycle",
+    meta: "/findings",
+    href: "/findings",
+  },
+  {
+    id: "r-anom",
+    group: "Navigate",
+    label: "Drift & Peer-Group ML Outliers",
+    meta: "/anomalies",
+    href: "/anomalies",
+  },
+  {
+    id: "r-hard",
+    group: "Navigate",
+    label: "Hardening & Compliance Center",
+    meta: "/hardening",
+    href: "/hardening",
+  },
+  {
+    id: "r-rep",
+    group: "Navigate",
+    label: "Reports & Audit Hash Chain",
+    meta: "/reports",
+    href: "/reports",
+  },
+  {
+    id: "r-users",
+    group: "Navigate",
+    label: "User Management & RBAC",
+    meta: "/users",
+    href: "/users",
+  },
+  {
+    id: "r-set",
+    group: "Navigate",
+    label: "System Settings",
+    meta: "/settings",
+    href: "/settings",
+  },
 ];
 
 export function CommandPalette({
@@ -32,18 +77,36 @@ export function CommandPalette({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const { apiBaseUrl, accessToken, isAuthenticated } = useAppPreferences();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
+  const client = useMemo(
+    () => createBlackwardenClient({ baseUrl: apiBaseUrl, accessToken: accessToken ?? undefined }),
+    [apiBaseUrl, accessToken]
+  );
+
+  const { data: servers = [] } = useQuery({
+    queryKey: ["servers", apiBaseUrl, accessToken],
+    queryFn: () => client.listServers(),
+    enabled: open && isAuthenticated,
+  });
+
+  const { data: findings = [] } = useQuery({
+    queryKey: ["findings", apiBaseUrl, accessToken],
+    queryFn: () => client.listFindings(),
+    enabled: open && isAuthenticated,
+  });
+
   const allItems = useMemo<PaletteItem[]>(() => {
-    const serverItems: PaletteItem[] = DEMO_SERVERS.map((s) => ({
+    const serverItems: PaletteItem[] = servers.map((s) => ({
       id: `srv-${s.id}`,
       group: "Controllers",
       label: `${s.hostname ?? s.management_address} (${s.management_address})`,
       meta: `${VENDOR_LABELS[s.vendor]} · ${s.hardware_generation} · Risk ${s.latest_risk_score?.toFixed(1) ?? "--"}`,
       href: `/inventory/${s.id}`,
     }));
-    const findingItems: PaletteItem[] = DEMO_FINDINGS.map((f) => ({
+    const findingItems: PaletteItem[] = findings.map((f) => ({
       id: `fnd-${f.finding_id}`,
       group: "Findings",
       label: `${f.rule_id} — ${f.title}`,
@@ -51,7 +114,7 @@ export function CommandPalette({
       href: `/findings?rule=${encodeURIComponent(f.rule_id)}`,
     }));
     return [...ROUTE_ITEMS, ...serverItems, ...findingItems];
-  }, []);
+  }, [servers, findings]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

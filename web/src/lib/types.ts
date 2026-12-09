@@ -50,6 +50,56 @@ export type TlsPolicy =
   | "custom_org_ca"
   | "tofu_leaf_pinned";
 
+export type RbacRole = "admin" | "security_engineer" | "auditor" | "viewer";
+
+export interface UserAccount {
+  id: string;
+  organization_id: string;
+  email: string;
+  full_name: string;
+  role: RbacRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CurrentUser extends UserAccount {
+  permissions: string[];
+}
+
+export interface BootstrapPayload {
+  organization_name: string;
+  organization_slug: string;
+  admin_email: string;
+  admin_full_name: string;
+  admin_password: string;
+}
+
+export interface BootstrapResponse {
+  organization_id: string;
+  admin_user_id: string;
+  access_token: string;
+  token_type: string;
+}
+
+export interface LoginPayload {
+  organization_id?: string;
+  email: string;
+  password: string;
+}
+
+export interface CreateUserPayload {
+  email: string;
+  full_name: string;
+  role: RbacRole;
+  password: string;
+}
+
+export interface UpdateUserPayload {
+  full_name?: string;
+  role?: RbacRole;
+  is_active?: boolean;
+}
+
 export interface ExecutiveOverview {
   total_servers: number;
   high_risk_devices: number;
@@ -60,14 +110,19 @@ export interface ExecutiveOverview {
   security_posture_score: number;
   vendor_distribution: Record<string, number>;
   audit_chain_valid: boolean;
-  is_synthetic_demo?: boolean;
 }
 
-export interface RiskTrendPoint {
-  date: string;
-  posture_score: number;
-  critical_findings: number;
-  high_findings: number;
+export interface ServerPostureHighlights {
+  mfa_enforced: boolean;
+  ipmi_cipher_zero: boolean;
+  kcs_policy: string;
+  silicon_rot_enabled: boolean | null;
+  system_lockdown_enabled: boolean | null;
+  remote_syslog_enabled: boolean;
+  tls_versions: string[];
+  cert_days_remaining: number | null;
+  cert_self_signed: boolean;
+  oem_details: Record<string, string | boolean>;
 }
 
 export interface ServerSummary {
@@ -81,23 +136,11 @@ export interface ServerSummary {
   firmware_version: string;
   compatibility_tier: CompatibilityTier;
   latest_risk_score: number | null;
-  is_synthetic_demo: boolean;
   last_assessed_at: string | null;
-  tls_policy: TlsPolicy;
-  pinned_cert_sha256: string | null;
-  firmware_eol: boolean;
-  posture_highlights: {
-    mfa_enforced: boolean;
-    ipmi_cipher_zero: boolean;
-    kcs_policy: string;
-    silicon_rot_enabled: boolean | null;
-    system_lockdown_enabled: boolean | null;
-    remote_syslog_enabled: boolean;
-    tls_versions: string[];
-    cert_days_remaining: number | null;
-    cert_self_signed: boolean;
-    oem_details: Record<string, string | boolean>;
-  };
+  tls_policy?: TlsPolicy;
+  pinned_cert_sha256?: string | null;
+  firmware_eol?: boolean;
+  posture_highlights?: ServerPostureHighlights;
 }
 
 export interface SecurityFinding {
@@ -214,11 +257,9 @@ export interface AuditEvent {
 
 export interface CollectorStatus {
   id: string;
+  organization_id: string;
   name: string;
   enclave_name: string;
-  air_gapped_mode: boolean;
   is_active: boolean;
-  collector_version: string;
-  last_heartbeat_at: string;
-  targets_assigned: number;
+  last_heartbeat_at: string | null;
 }

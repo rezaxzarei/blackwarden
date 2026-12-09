@@ -30,8 +30,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      BLACKWARDEN_ENV: ${BLACKWARDEN_ENV:-development}
-      BLACKWARDEN_DEMO_MODE: ${BLACKWARDEN_DEMO_MODE:-true}
+      BLACKWARDEN_ENV: ${BLACKWARDEN_ENV:-production}
       DATABASE_URL: postgresql+asyncpg://blackwarden:${POSTGRES_PASSWORD:-dev_only_change_me_postgres}@postgres:5432/blackwarden
       BLACKWARDEN_JWT_SECRET: ${BLACKWARDEN_JWT_SECRET:-dev_only_jwt_secret_change_before_production_32ch}
       BLACKWARDEN_CORS_ORIGINS: ${BLACKWARDEN_CORS_ORIGINS:-http://localhost:3000}

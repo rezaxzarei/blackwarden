@@ -13,7 +13,9 @@ Blackwarden is a defensive security engineering platform intended **exclusively*
 If you discover a security vulnerability in Blackwarden (e.g., SSRF bypass, RBAC escalation, secret redaction bypass, XXE/deserialization issue, or signature verification flaw):
 
 1. **Do not** open a public GitHub issue with exploit details.
-2. Report privately via GitHub Security Advisories (once published) or contact the maintainers through the security disclosure channel listed in the repository settings.
+2. Report privately via [GitHub Security Advisories](https://github.com/rezool/blackwarden/security/advisories/new) or contact the maintainer directly:
+   - **LinkedIn:** [linkedin.com/in/rezaxzarei](https://www.linkedin.com/in/rezaxzarei)
+   - **Telegram:** [@rezaxzarei](https://t.me/rezaxzarei)
 3. Include reproduction steps, affected component/version, and impact assessment.
 
 We aim to acknowledge reports within 48 hours and provide a remediation timeline within 7 days.

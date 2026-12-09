@@ -15,14 +15,20 @@ from blackwarden_control.api.schemas import (
     AuthTelemetryIngestRequest,
     BaselineCreateRequest,
     BaselineResponse,
+    BootstrapRequest,
+    BootstrapResponse,
     CollectorRegisterRequest,
     CollectorResponse,
+    CurrentUserResponse,
     IngestionSummaryResponse,
     LoginRequest,
     RemediationGenerateRequest,
     ServerSummaryResponse,
     SyslogIngestRequest,
     TokenResponse,
+    UserCreateRequest,
+    UserResponse,
+    UserUpdateRequest,
 )
 from blackwarden_control.config import ControlPlaneSettings
 from blackwarden_control.security import (
@@ -114,6 +120,38 @@ def create_app(
     async def healthz() -> dict[str, str]:
         return {"status": "ok", "service": "blackwarden-control-plane"}
 
+    @app.post(
+        "/api/v1/auth/bootstrap",
+        response_model=BootstrapResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    async def bootstrap_first_org(payload: BootstrapRequest) -> BootstrapResponse:
+        if svc.store.organizations:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Control Plane is already initialized; sign in as an administrator",
+            )
+        try:
+            org, admin = svc.bootstrap_organization(
+                name=payload.organization_name,
+                slug=payload.organization_slug,
+                admin_email=payload.admin_email,
+                admin_full_name=payload.admin_full_name,
+                admin_password=payload.admin_password,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        token = svc.login(
+            organization_id=org.id,
+            email=payload.admin_email,
+            password=payload.admin_password,
+        )
+        return BootstrapResponse(
+            organization_id=org.id,
+            admin_user_id=admin.id,
+            access_token=token,
+        )
+
     @app.post("/api/v1/auth/login", response_model=TokenResponse)
     async def login(payload: LoginRequest) -> TokenResponse:
         token = svc.login(
@@ -122,6 +160,130 @@ def create_app(
             password=payload.password,
         )
         return TokenResponse(access_token=token)
+
+    @app.post("/api/v1/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+    async def logout(
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> None:
+        svc.logout(principal)
+
+    @app.get("/api/v1/auth/me", response_model=CurrentUserResponse)
+    async def current_user(
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> CurrentUserResponse:
+        u = svc.get_current_user(principal)
+        return CurrentUserResponse(
+            id=u.id,
+            organization_id=u.organization_id,
+            email=u.email,
+            full_name=u.full_name,
+            role=u.role,
+            is_active=u.is_active,
+            created_at=u.created_at,
+            permissions=sorted(p.value for p in principal.permissions),
+        )
+
+    @app.get("/api/v1/users", response_model=list[UserResponse])
+    async def list_users(
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> list[UserResponse]:
+        return [
+            UserResponse(
+                id=u.id,
+                organization_id=u.organization_id,
+                email=u.email,
+                full_name=u.full_name,
+                role=u.role,
+                is_active=u.is_active,
+                created_at=u.created_at,
+            )
+            for u in svc.list_users(principal)
+        ]
+
+    @app.post(
+        "/api/v1/users",
+        response_model=UserResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    async def create_user(
+        payload: UserCreateRequest,
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> UserResponse:
+        try:
+            u = svc.create_user(
+                principal,
+                email=payload.email,
+                full_name=payload.full_name,
+                role=payload.role,
+                password=payload.password,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return UserResponse(
+            id=u.id,
+            organization_id=u.organization_id,
+            email=u.email,
+            full_name=u.full_name,
+            role=u.role,
+            is_active=u.is_active,
+            created_at=u.created_at,
+        )
+
+    @app.patch("/api/v1/users/{user_id}", response_model=UserResponse)
+    async def update_user(
+        user_id: UUID,
+        payload: UserUpdateRequest,
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> UserResponse:
+        try:
+            u = svc.update_user(
+                principal,
+                user_id=user_id,
+                role=payload.role,
+                is_active=payload.is_active,
+                full_name=payload.full_name,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="User not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return UserResponse(
+            id=u.id,
+            organization_id=u.organization_id,
+            email=u.email,
+            full_name=u.full_name,
+            role=u.role,
+            is_active=u.is_active,
+            created_at=u.created_at,
+        )
+
+    @app.delete("/api/v1/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+    async def delete_user(
+        user_id: UUID,
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> None:
+        try:
+            svc.delete_user(principal, user_id=user_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="User not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/v1/collectors", response_model=list[CollectorResponse])
+    async def list_collectors(
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> list[CollectorResponse]:
+        return [
+            CollectorResponse(
+                id=c.id,
+                organization_id=c.organization_id,
+                name=c.name,
+                enclave_name=c.enclave_name,
+                is_active=c.is_active,
+                last_heartbeat_at=c.last_heartbeat_at,
+            )
+            for c in svc.list_collectors(principal)
+        ]
 
     @app.post(
         "/api/v1/collectors",

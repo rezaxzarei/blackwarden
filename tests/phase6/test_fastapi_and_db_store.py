@@ -291,3 +291,103 @@ def test_sqlalchemy_repository_persists_assessments_with_tenant_isolation_and_au
         first_log.action = "tampered.action"
         session.commit()
     assert repo.verify_audit_chain(org_a.id) is False
+
+
+def test_fastapi_bootstrap_user_management_crud_and_logout_revocation() -> None:
+    settings = ControlPlaneSettings(
+        environment="test",
+        jwt_signing_secret="user-mgmt-test-jwt-secret-at-least-32-chars",
+        rate_limit_requests_per_minute=200,
+    )
+    app = create_app(settings=settings)
+    client = TestClient(app)
+
+    # 1. First-run bootstrap creates org + admin and returns Bearer JWT
+    boot = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "organization_name": "Production Infra",
+            "organization_slug": "prod-infra",
+            "admin_email": "admin@prod.example",
+            "admin_full_name": "Primary Admin",
+            "admin_password": "ProdAdminPassword!2026",
+        },
+    )
+    assert boot.status_code == 201
+    admin_id = boot.json()["admin_user_id"]
+    admin_headers = {"Authorization": f"Bearer {boot.json()['access_token']}"}
+
+    # Second bootstrap attempt blocked with 409 Conflict
+    boot2 = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "organization_name": "Rogue Org",
+            "organization_slug": "rogue",
+            "admin_email": "rogue@prod.example",
+            "admin_full_name": "Rogue",
+            "admin_password": "RoguePassword!2026",
+        },
+    )
+    assert boot2.status_code == 409
+
+    # 2. /auth/me returns authenticated admin profile + permissions
+    me = client.get("/api/v1/auth/me", headers=admin_headers)
+    assert me.status_code == 200
+    assert me.json()["email"] == "admin@prod.example"
+    assert "users:manage" in me.json()["permissions"]
+
+    # 3. Create operator via Admin User Management API
+    created = client.post(
+        "/api/v1/users",
+        headers=admin_headers,
+        json={
+            "email": "analyst@prod.example",
+            "full_name": "SOC Analyst",
+            "role": "viewer",
+            "password": "SocAnalystPassword!2026",
+        },
+    )
+    assert created.status_code == 201
+    analyst_id = created.json()["id"]
+
+    listed = client.get("/api/v1/users", headers=admin_headers)
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+
+    # 4. Non-admin (viewer) login by email only & denied /api/v1/users (403)
+    analyst_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "analyst@prod.example", "password": "SocAnalystPassword!2026"},
+    )
+    assert analyst_login.status_code == 200
+    analyst_headers = {"Authorization": f"Bearer {analyst_login.json()['access_token']}"}
+    assert client.get("/api/v1/users", headers=analyst_headers).status_code == 403
+
+    # 5. Admin promotes viewer -> security_engineer, then deactivates, then deletes
+    promoted = client.patch(
+        f"/api/v1/users/{analyst_id}",
+        headers=admin_headers,
+        json={"role": "security_engineer", "is_active": False},
+    )
+    assert promoted.status_code == 200
+    assert promoted.json()["role"] == "security_engineer"
+    assert promoted.json()["is_active"] is False
+
+    # Admin self-lockout / self-deletion protection (400)
+    assert (
+        client.patch(
+            f"/api/v1/users/{admin_id}",
+            headers=admin_headers,
+            json={"is_active": False},
+        ).status_code
+        == 400
+    )
+    assert client.delete(f"/api/v1/users/{admin_id}", headers=admin_headers).status_code == 400
+
+    # Delete analyst cleanly
+    assert client.delete(f"/api/v1/users/{analyst_id}", headers=admin_headers).status_code == 204
+    assert len(client.get("/api/v1/users", headers=admin_headers).json()) == 1
+
+    # 6. Logout revokes token immediately
+    assert client.post("/api/v1/auth/logout", headers=admin_headers).status_code == 204
+    assert client.get("/api/v1/auth/me", headers=admin_headers).status_code == 401

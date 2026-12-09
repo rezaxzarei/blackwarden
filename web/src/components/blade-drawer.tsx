@@ -29,6 +29,7 @@ export function BladeInspectorDrawer({
 
   const deviceFindings = findings.filter((f) => f.affected_device_id === server.id);
   const risk = server.latest_risk_score ?? 0;
+  const highlights = server.posture_highlights;
 
   return (
     <div
@@ -104,33 +105,41 @@ export function BladeInspectorDrawer({
               Ring -3 &amp; OEM Silicon Telemetry
             </div>
             <div className="divide-y divide-border rounded-chassis border border-border">
-              <SpecRow
-                label="IPMI Cipher Suite 0"
-                value={server.posture_highlights.ipmi_cipher_zero ? "ENABLED (FAULT)" : "Disabled"}
-                bad={server.posture_highlights.ipmi_cipher_zero}
-              />
-              <SpecRow
-                label="Host-to-BMC (KCS)"
-                value={server.posture_highlights.kcs_policy}
-                bad={server.posture_highlights.kcs_policy === "unrestricted_open"}
-              />
-              <SpecRow
-                label="MFA Enforcement"
-                value={server.posture_highlights.mfa_enforced ? "Enforced" : "Not Enforced"}
-                bad={!server.posture_highlights.mfa_enforced}
-              />
-              {Object.entries(server.posture_highlights.oem_details).map(([k, v]) => (
-                <SpecRow
-                  key={k}
-                  label={k}
-                  value={typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : String(v)}
-                  bad={
-                    v === false ||
-                    String(v).toLowerCase().includes("allowall") ||
-                    String(v).toLowerCase().includes("unrestricted")
-                  }
-                />
-              ))}
+              <SpecRow label="Hardware Generation" value={server.hardware_generation} />
+              <SpecRow label="Server Model" value={server.server_model ?? "Not reported"} />
+              {highlights ? (
+                <>
+                  <SpecRow
+                    label="IPMI Cipher Suite 0"
+                    value={highlights.ipmi_cipher_zero ? "ENABLED (FAULT)" : "Disabled"}
+                    bad={highlights.ipmi_cipher_zero}
+                  />
+                  <SpecRow
+                    label="Host-to-BMC (KCS)"
+                    value={highlights.kcs_policy}
+                    bad={highlights.kcs_policy === "unrestricted_open"}
+                  />
+                  <SpecRow
+                    label="MFA Enforcement"
+                    value={highlights.mfa_enforced ? "Enforced" : "Not Enforced"}
+                    bad={!highlights.mfa_enforced}
+                  />
+                  {Object.entries(highlights.oem_details).map(([k, v]) => (
+                    <SpecRow
+                      key={k}
+                      label={k}
+                      value={typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : String(v)}
+                      bad={
+                        v === false ||
+                        String(v).toLowerCase().includes("allowall") ||
+                        String(v).toLowerCase().includes("unrestricted")
+                      }
+                    />
+                  ))}
+                </>
+              ) : (
+                <SpecRow label="Extended OEM Snapshot" value="Awaiting collector snapshot" />
+              )}
             </div>
           </div>
 
@@ -143,11 +152,15 @@ export function BladeInspectorDrawer({
             <div className="rounded-chassis border border-border bg-surface-elevated/30 p-3 font-mono text-[11px]">
               <div className="flex justify-between">
                 <span className="text-muted">Policy</span>
-                <span>{server.tls_policy}</span>
+                <span>{server.tls_policy ?? "verify_strict"}</span>
               </div>
               <div className="mt-1 flex justify-between">
                 <span className="text-muted">Protocols</span>
-                <span>{server.posture_highlights.tls_versions.join(", ")}</span>
+                <span>
+                  {highlights?.tls_versions?.length
+                    ? highlights.tls_versions.join(", ")
+                    : "Pending probe"}
+                </span>
               </div>
               {server.pinned_cert_sha256 && (
                 <div className="mt-2 border-t border-border pt-2">

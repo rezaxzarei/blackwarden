@@ -2,7 +2,13 @@
   "name": "blackwarden-web",
   "version": "0.5.0",
   "private": true,
-  "description": "Blackwarden — Enterprise SOC Dashboard (Next.js + TypeScript + Tailwind CSS)",
+  "description": "Blackwarden — Enterprise Out-of-Band Security Console (Next.js + TypeScript + Tailwind CSS)",
+  "author": "Reza Zarei (https://www.linkedin.com/in/rezaxzarei | https://t.me/rezaxzarei)",
+  "homepage": "https://github.com/rezool/blackwarden",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rezool/blackwarden.git"
+  },
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",

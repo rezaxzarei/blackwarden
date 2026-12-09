@@ -188,9 +188,26 @@ class ControlPlaneService:
         )
         return user
 
-    def login(self, *, organization_id: UUID, email: str, password: str) -> str:
+    def login(
+        self,
+        *,
+        email: str,
+        password: str,
+        organization_id: UUID | None = None,
+    ) -> str:
         """Authenticate an operator and return a signed HS256 JWT access token."""
-        user = self.store.find_user_by_email(organization_id, email)
+        email_norm = email.strip().lower()
+        user: UserRecord | None = None
+        if organization_id is not None:
+            user = self.store.find_user_by_email(organization_id, email_norm)
+        else:
+            matches = [u for u in self.store.users.values() if u.email.lower() == email_norm]
+            if len(matches) == 1:
+                user = matches[0]
+            elif len(matches) > 1:
+                raise AuthenticationError(
+                    "Multiple organizations found for this email; specify organization_id"
+                )
         if user is None or not user.is_active:
             raise AuthenticationError("Invalid email or password")
         if not self.password_hasher.verify_password(password, user.password_hash):
@@ -211,6 +228,120 @@ class ControlPlaneService:
             details={"email": user.email},
         )
         return token
+
+    def logout(self, principal: AuthPrincipal) -> None:
+        """Revoke the caller's current JWT access token immediately."""
+        self.token_service.revoke_token_jti(principal.token_jti)
+        self.store.append_audit(
+            organization_id=principal.organization_id,
+            actor_user_id=principal.user_id,
+            actor_type="user",
+            action="auth.logout",
+            resource_type="user",
+            resource_id=str(principal.user_id),
+            details={"email": principal.email},
+        )
+
+    def get_current_user(self, principal: AuthPrincipal) -> UserRecord:
+        """Return the authenticated caller's UserRecord."""
+        user = self.store.users.get(principal.user_id)
+        if user is None or user.organization_id != principal.organization_id:
+            raise AuthenticationError("Authenticated user account no longer exists")
+        return user
+
+    def list_users(self, principal: AuthPrincipal) -> list[UserRecord]:
+        """List all operators inside the caller's organization (admin-only)."""
+        authorize(principal, PermissionCode.USERS_MANAGE)
+        return sorted(
+            (
+                u
+                for u in self.store.users.values()
+                if u.organization_id == principal.organization_id
+            ),
+            key=lambda u: u.created_at,
+        )
+
+    def update_user(
+        self,
+        principal: AuthPrincipal,
+        *,
+        user_id: UUID,
+        role: str | None = None,
+        is_active: bool | None = None,
+        full_name: str | None = None,
+    ) -> UserRecord:
+        """Update role, display name, or active status of a tenant operator (admin-only)."""
+        authorize(principal, PermissionCode.USERS_MANAGE)
+        user = self.store.users.get(user_id)
+        if user is None:
+            raise KeyError("User not found")
+        authorize(
+            principal,
+            PermissionCode.USERS_MANAGE,
+            target_organization_id=user.organization_id,
+        )
+        if user.id == principal.user_id:
+            if is_active is False:
+                raise ValueError("Administrators cannot deactivate their own account")
+            if role is not None and role != "admin":
+                raise ValueError("Administrators cannot demote their own role")
+
+        changes: dict[str, Any] = {}
+        if role is not None:
+            if role not in ROLE_PERMISSIONS:
+                raise ValueError(f"Unsupported role: {role!r}")
+            user.role = role
+            changes["role"] = role
+        if is_active is not None:
+            user.is_active = is_active
+            changes["is_active"] = is_active
+        if full_name is not None and full_name.strip():
+            user.full_name = full_name.strip()
+            changes["full_name"] = user.full_name
+
+        self.store.append_audit(
+            organization_id=principal.organization_id,
+            actor_user_id=principal.user_id,
+            actor_type="user",
+            action="user.update",
+            resource_type="user",
+            resource_id=str(user.id),
+            details={"email": user.email, "changes": changes},
+        )
+        return user
+
+    def delete_user(self, principal: AuthPrincipal, *, user_id: UUID) -> None:
+        """Remove an operator from the caller's organization (admin-only, non-self)."""
+        authorize(principal, PermissionCode.USERS_MANAGE)
+        user = self.store.users.get(user_id)
+        if user is None:
+            raise KeyError("User not found")
+        authorize(
+            principal,
+            PermissionCode.USERS_MANAGE,
+            target_organization_id=user.organization_id,
+        )
+        if user.id == principal.user_id:
+            raise ValueError("Administrators cannot delete their own account")
+        del self.store.users[user.id]
+        self.store.append_audit(
+            organization_id=principal.organization_id,
+            actor_user_id=principal.user_id,
+            actor_type="user",
+            action="user.delete",
+            resource_type="user",
+            resource_id=str(user.id),
+            details={"email": user.email},
+        )
+
+    def list_collectors(self, principal: AuthPrincipal) -> list[CollectorRecord]:
+        """List registered OOB Edge Collectors for the caller's organization."""
+        authorize(principal, PermissionCode.SERVERS_READ)
+        return [
+            c
+            for c in self.store.collectors.values()
+            if c.organization_id == principal.organization_id
+        ]
 
     # ------------------------------------------------------------------
     # Collector Registration, Baselines & Advisory Sync

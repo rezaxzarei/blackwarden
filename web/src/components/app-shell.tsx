@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   FileText,
   GitCompare,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   Search,
@@ -14,6 +15,7 @@ import {
   Settings,
   ShieldAlert,
   Sun,
+  Users,
   Wrench,
   X,
 } from "lucide-react";
@@ -42,18 +44,24 @@ const NAV_GROUPS = [
     title: "GOVERNANCE",
     items: [
       { href: "/reports", label: "Reports & Audit Chain", icon: FileText },
-      { href: "/settings", label: "Admin & Live API", icon: Settings },
+      { href: "/users", label: "User Management", icon: Users },
+      { href: "/settings", label: "System Settings", icon: Settings },
     ],
   },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { theme, toggleTheme, demoMode } = useAppPreferences();
+  const router = useRouter();
+  const { theme, toggleTheme, currentUser, isAuthenticated, isAuthReady, signOut } =
+    useAppPreferences();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
+  const isAuthPage = pathname === "/login";
+
   useEffect(() => {
+    if (isAuthPage) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -62,7 +70,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [isAuthPage]);
+
+  useEffect(() => {
+    if (!isAuthPage && isAuthReady && !isAuthenticated) {
+      router.replace("/login");
+    }
+  }, [isAuthPage, isAuthReady, isAuthenticated, router]);
+
+  if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (!isAuthReady || !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-foreground">
+        <div className="flex items-center gap-3 rounded-chassis border border-border bg-surface px-5 py-3.5 font-mono text-xs text-muted">
+          <LedDot tone="accent" pulse />
+          <span>{isAuthReady ? "Redirecting to authentication..." : "Verifying session..."}</span>
+        </div>
+      </div>
+    );
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace("/login");
+  }
 
   return (
     <div className="flex min-h-screen bg-canvas text-foreground">
@@ -92,7 +126,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex h-[52px] items-center justify-between border-b border-border px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            {/* Machined Ring -3 Hardware Emblem */}
             <div className="flex h-7 w-7 items-center justify-center rounded-[4px] border border-accent/50 bg-accent/15 font-mono text-xs font-bold text-accent">
               BW
             </div>
@@ -200,24 +233,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/settings"
-              title="Configure Live Control Plane API or Synthetic Demo Mode"
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors",
-                demoMode
-                  ? "border-accent/40 bg-accent/10 text-accent hover:bg-accent/20"
-                  : "border-led-ok/40 bg-led-ok/10 text-led-ok hover:bg-led-ok/20"
-              )}
-            >
-              <LedDot tone={demoMode ? "accent" : "ok"} />
-              <span>{demoMode ? "Synthetic Demo" : "Live Control Plane"}</span>
-            </Link>
-
-            <span className="hidden items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] text-muted md:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] text-muted lg:inline-flex">
               <LedDot tone="ok" />
               <span>AUDIT CHAIN OK</span>
             </span>
+
+            {currentUser && (
+              <Link
+                href={currentUser.role === "admin" ? "/users" : "/settings"}
+                className="hidden items-center gap-2 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] text-foreground transition-colors hover:border-border-strong sm:inline-flex"
+              >
+                <span className="max-w-[160px] truncate">{currentUser.email}</span>
+                <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-accent">
+                  {currentUser.role.replace("_", " ")}
+                </span>
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label="Sign out"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-muted transition-colors hover:border-led-critical/50 hover:text-led-critical"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Sign Out</span>
+            </button>
 
             <button
               type="button"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -14,31 +14,41 @@ import { formatRelativeDate, VENDOR_LABELS } from "@/lib/utils";
 
 export default function DeviceSecurityProfilePage() {
   const params = useParams<{ id: string }>();
-  const { demoMode, apiBaseUrl, accessToken } = useAppPreferences();
-  const client = createBlackwardenClient(demoMode, { baseUrl: apiBaseUrl, accessToken });
+  const { apiBaseUrl, accessToken, isAuthenticated } = useAppPreferences();
+  const client = useMemo(
+    () => createBlackwardenClient({ baseUrl: apiBaseUrl, accessToken: accessToken ?? undefined }),
+    [apiBaseUrl, accessToken]
+  );
   const [activeTab, setActiveTab] = useState<"findings" | "outliers" | "remediation">("findings");
 
   const { data: server } = useQuery({
-    queryKey: ["server", params.id, demoMode],
+    queryKey: ["server", params.id, apiBaseUrl, accessToken],
     queryFn: () => client.getServer(params.id),
+    enabled: isAuthenticated,
   });
   const { data: allFindings = [] } = useQuery({
-    queryKey: ["findings", demoMode],
+    queryKey: ["findings", apiBaseUrl, accessToken],
     queryFn: () => client.listFindings(),
+    enabled: isAuthenticated,
   });
   const { data: allOutliers = [] } = useQuery({
-    queryKey: ["outliers", demoMode],
+    queryKey: ["outliers", apiBaseUrl, accessToken],
     queryFn: () => client.listMlOutliers(),
+    enabled: isAuthenticated,
   });
   const { data: allPlans = [] } = useQuery({
-    queryKey: ["remediation-plans", demoMode],
+    queryKey: ["remediation-plans", apiBaseUrl, accessToken],
     queryFn: () => client.listRemediationPlans(),
+    enabled: isAuthenticated,
   });
 
   if (!server) {
     return (
       <div className="space-y-4">
-        <Link href="/inventory" className="inline-flex items-center gap-1.5 font-mono text-xs text-accent">
+        <Link
+          href="/inventory"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-accent"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Fleet Inventory
         </Link>
         <Card>
@@ -54,6 +64,7 @@ export default function DeviceSecurityProfilePage() {
   const deviceOutliers = allOutliers.filter((o) => o.device_id === server.id);
   const devicePlan = allPlans.find((p) => p.server_id === server.id);
   const risk = server.latest_risk_score ?? 0;
+  const hl = server.posture_highlights;
 
   return (
     <div className="space-y-5">
@@ -68,7 +79,10 @@ export default function DeviceSecurityProfilePage() {
       <div className="chassis-panel rack-grid-bg flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            <LedDot tone={risk >= 65 ? "critical" : risk >= 35 ? "accent" : "ok"} pulse={risk >= 65} />
+            <LedDot
+              tone={risk >= 65 ? "critical" : risk >= 35 ? "accent" : "ok"}
+              pulse={risk >= 65}
+            />
             <span>{server.enclave_name}</span>
             <span>·</span>
             <span>{VENDOR_LABELS[server.vendor]}</span>
@@ -106,11 +120,31 @@ export default function DeviceSecurityProfilePage() {
         <Card>
           <CardHeader eyebrow="NORMALIZED SCHEMA" title="Canonical Security Controls" />
           <CardBody className="space-y-2.5 text-xs">
-            <Row label="MFA Enforced" value={server.posture_highlights.mfa_enforced ? "Enabled" : "Disabled"} warn={!server.posture_highlights.mfa_enforced} />
-            <Row label="IPMI Cipher Suite 0" value={server.posture_highlights.ipmi_cipher_zero ? "ENABLED (CRITICAL)" : "Disabled"} warn={server.posture_highlights.ipmi_cipher_zero} />
-            <Row label="Host-to-BMC (KCS)" value={server.posture_highlights.kcs_policy} warn={server.posture_highlights.kcs_policy === "unrestricted_open"} />
-            <Row label="Remote Syslog" value={server.posture_highlights.remote_syslog_enabled ? "Enabled" : "Disabled"} warn={!server.posture_highlights.remote_syslog_enabled} />
-            <Row label="Firmware Lifecycle" value={server.firmware_eol ? "End of Life" : "Supported"} warn={server.firmware_eol} />
+            <Row
+              label="MFA Enforced"
+              value={hl ? (hl.mfa_enforced ? "Enabled" : "Disabled") : "Pending"}
+              warn={hl ? !hl.mfa_enforced : false}
+            />
+            <Row
+              label="IPMI Cipher Suite 0"
+              value={hl ? (hl.ipmi_cipher_zero ? "ENABLED (CRITICAL)" : "Disabled") : "Pending"}
+              warn={Boolean(hl?.ipmi_cipher_zero)}
+            />
+            <Row
+              label="Host-to-BMC (KCS)"
+              value={hl?.kcs_policy ?? "Pending"}
+              warn={hl?.kcs_policy === "unrestricted_open"}
+            />
+            <Row
+              label="Remote Syslog"
+              value={hl ? (hl.remote_syslog_enabled ? "Enabled" : "Disabled") : "Pending"}
+              warn={hl ? !hl.remote_syslog_enabled : false}
+            />
+            <Row
+              label="Firmware Lifecycle"
+              value={server.firmware_eol ? "End of Life" : "Supported"}
+              warn={Boolean(server.firmware_eol)}
+            />
           </CardBody>
         </Card>
 
@@ -121,18 +155,22 @@ export default function DeviceSecurityProfilePage() {
             action={<Cpu className="h-4 w-4 text-accent" />}
           />
           <CardBody className="space-y-2.5 text-xs">
-            {Object.entries(server.posture_highlights.oem_details).map(([k, v]) => (
-              <Row
-                key={k}
-                label={k}
-                value={typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : String(v)}
-                warn={
-                  v === false ||
-                  String(v).toLowerCase().includes("allowall") ||
-                  String(v).toLowerCase().includes("unrestricted")
-                }
-              />
-            ))}
+            {hl && Object.keys(hl.oem_details).length > 0 ? (
+              Object.entries(hl.oem_details).map(([k, v]) => (
+                <Row
+                  key={k}
+                  label={k}
+                  value={typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : String(v)}
+                  warn={
+                    v === false ||
+                    String(v).toLowerCase().includes("allowall") ||
+                    String(v).toLowerCase().includes("unrestricted")
+                  }
+                />
+              ))
+            ) : (
+              <Row label="OEM Telemetry" value="Awaiting collector snapshot" />
+            )}
           </CardBody>
         </Card>
 
@@ -143,21 +181,33 @@ export default function DeviceSecurityProfilePage() {
             action={<Lock className="h-4 w-4 text-led-ok" />}
           />
           <CardBody className="space-y-2.5 text-xs">
-            <Row label="TLS Policy" value={server.tls_policy.replaceAll("_", " ")} />
-            <Row label="Protocols" value={server.posture_highlights.tls_versions.join(", ")} />
+            <Row
+              label="TLS Policy"
+              value={(server.tls_policy ?? "verify_strict").replaceAll("_", " ")}
+            />
+            <Row
+              label="Protocols"
+              value={hl?.tls_versions?.length ? hl.tls_versions.join(", ") : "Pending"}
+            />
             <Row
               label="Issuer"
-              value={server.posture_highlights.cert_self_signed ? "Self-Signed Factory" : "Corporate PKI CA"}
-              warn={server.posture_highlights.cert_self_signed}
+              value={
+                hl
+                  ? hl.cert_self_signed
+                    ? "Self-Signed Factory"
+                    : "Corporate PKI CA"
+                  : "Pending"
+              }
+              warn={Boolean(hl?.cert_self_signed)}
             />
             <Row
               label="Expiry"
               value={
-                server.posture_highlights.cert_days_remaining !== null
-                  ? `${server.posture_highlights.cert_days_remaining} days`
-                  : "Unknown"
+                hl && hl.cert_days_remaining !== null
+                  ? `${hl.cert_days_remaining} days`
+                  : "Pending"
               }
-              warn={(server.posture_highlights.cert_days_remaining ?? 999) <= 30}
+              warn={(hl?.cert_days_remaining ?? 999) <= 30}
             />
             {server.pinned_cert_sha256 && (
               <div className="pt-1">
@@ -213,7 +263,9 @@ export default function DeviceSecurityProfilePage() {
                   <div key={f.finding_id} className="space-y-1.5 py-3.5 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <SeverityBadge severity={f.severity} />
-                      <span className="font-mono text-xs font-semibold text-muted">{f.rule_id}</span>
+                      <span className="font-mono text-xs font-semibold text-muted">
+                        {f.rule_id}
+                      </span>
                       <SignalTypeBadge kind="deterministic" />
                     </div>
                     <div className="text-sm font-semibold">{f.title}</div>
@@ -269,7 +321,7 @@ export default function DeviceSecurityProfilePage() {
                 />
               ) : (
                 <p className="py-4 font-mono text-xs text-muted">
-                  No open remediation plan required for this controller. Visit{" "}
+                  No open remediation plan generated for this controller yet. Visit{" "}
                   <Link href="/hardening" className="text-accent underline">
                     Hardening &amp; Compliance
                   </Link>{" "}
@@ -288,7 +340,11 @@ function Row({ label, value, warn = false }: { label: string; value: string; war
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 last:border-b-0 last:pb-0">
       <span className="text-muted">{label}</span>
-      <span className={`font-mono font-medium tabular-nums ${warn ? "text-led-critical" : "text-foreground"}`}>
+      <span
+        className={`font-mono font-medium tabular-nums ${
+          warn ? "text-led-critical" : "text-foreground"
+        }`}
+      >
         {value}
       </span>
     </div>

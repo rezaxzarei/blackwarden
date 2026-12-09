@@ -11,19 +11,24 @@ import { createBlackwardenClient } from "@/lib/api-client";
 import { severityWeight, VENDOR_LABELS } from "@/lib/utils";
 
 export default function FindingsAndFirmwarePage() {
-  const { demoMode, apiBaseUrl, accessToken } = useAppPreferences();
-  const client = createBlackwardenClient(demoMode, { baseUrl: apiBaseUrl, accessToken });
+  const { apiBaseUrl, accessToken, isAuthenticated } = useAppPreferences();
+  const client = useMemo(
+    () => createBlackwardenClient({ baseUrl: apiBaseUrl, accessToken: accessToken ?? undefined }),
+    [apiBaseUrl, accessToken]
+  );
   const [tab, setTab] = useState<"findings" | "firmware">("findings");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const { data: findings = [] } = useQuery({
-    queryKey: ["findings", demoMode],
+    queryKey: ["findings", apiBaseUrl, accessToken],
     queryFn: () => client.listFindings(),
+    enabled: isAuthenticated,
   });
   const { data: servers = [] } = useQuery({
-    queryKey: ["servers", demoMode],
+    queryKey: ["servers", apiBaseUrl, accessToken],
     queryFn: () => client.listServers(),
+    enabled: isAuthenticated,
   });
 
   const sortedFindings = useMemo(() => {
@@ -75,7 +80,7 @@ export default function FindingsAndFirmwarePage() {
 
       {tab === "findings" ? (
         <div className="grid gap-4 lg:grid-cols-12">
-          {/* Master List (Left 5 cols) */}
+          {/* Master List */}
           <Card className="overflow-hidden lg:col-span-5">
             <CardHeader
               eyebrow="DETERMINISTIC DETECTIONS"
@@ -96,39 +101,45 @@ export default function FindingsAndFirmwarePage() {
               }
             />
             <div className="max-h-[600px] divide-y divide-border overflow-y-auto">
-              {sortedFindings.map((f) => {
-                const isSelected = activeFinding?.finding_id === f.finding_id;
-                return (
-                  <button
-                    key={f.finding_id}
-                    type="button"
-                    onClick={() => setSelectedId(f.finding_id)}
-                    className={`relative block w-full px-4 py-3 text-left transition-colors ${
-                      isSelected ? "bg-surface-elevated" : "hover:bg-surface-elevated/50"
-                    }`}
-                  >
-                    {isSelected && (
-                      <span className="absolute inset-y-0 left-0 w-[3px] bg-accent" />
-                    )}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <SeverityBadge severity={f.severity} />
-                        <span className="font-mono text-[11px] font-semibold text-muted">
-                          {f.rule_id}
+              {sortedFindings.length === 0 ? (
+                <div className="px-4 py-10 text-center font-mono text-xs text-muted">
+                  No deterministic findings recorded.
+                </div>
+              ) : (
+                sortedFindings.map((f) => {
+                  const isSelected = activeFinding?.finding_id === f.finding_id;
+                  return (
+                    <button
+                      key={f.finding_id}
+                      type="button"
+                      onClick={() => setSelectedId(f.finding_id)}
+                      className={`relative block w-full px-4 py-3 text-left transition-colors ${
+                        isSelected ? "bg-surface-elevated" : "hover:bg-surface-elevated/50"
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="absolute inset-y-0 left-0 w-[3px] bg-accent" />
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <SeverityBadge severity={f.severity} />
+                          <span className="font-mono text-[11px] font-semibold text-muted">
+                            {f.rule_id}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-muted tabular-nums">
+                          {f.affected_address}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] text-muted tabular-nums">
-                        {f.affected_address}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 text-xs font-semibold text-foreground">{f.title}</div>
-                  </button>
-                );
-              })}
+                      <div className="mt-1.5 text-xs font-semibold text-foreground">{f.title}</div>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </Card>
 
-          {/* Detail Inspector (Right 7 cols) */}
+          {/* Detail Inspector */}
           <Card className="lg:col-span-7">
             {activeFinding ? (
               <>
@@ -220,46 +231,56 @@ export default function FindingsAndFirmwarePage() {
             subtitle="Honest capability tiers decoupled from dynamic NVD/CISA KEV feeds"
           />
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-surface-elevated/80 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-                <tr>
-                  <th className="px-4 py-2.5">Controller</th>
-                  <th className="px-3 py-2.5">Vendor / Gen</th>
-                  <th className="px-3 py-2.5">Firmware</th>
-                  <th className="px-3 py-2.5">Lifecycle</th>
-                  <th className="px-3 py-2.5">Compatibility</th>
-                  <th className="px-4 py-2.5">TLS Versions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/80">
-                {servers.map((s) => (
-                  <tr key={s.id} className="hover:bg-surface-elevated/40">
-                    <td className="px-4 py-2.5 font-mono tabular-nums">{s.management_address}</td>
-                    <td className="px-3 py-2.5">
-                      {VENDOR_LABELS[s.vendor]} ({s.hardware_generation})
-                    </td>
-                    <td className="px-3 py-2.5 font-mono tabular-nums">{s.firmware_version}</td>
-                    <td className="px-3 py-2.5 font-mono text-[10px]">
-                      {s.firmware_eol ? (
-                        <span className="rounded bg-led-critical/15 px-1.5 py-0.5 font-bold text-led-critical">
-                          END OF LIFE
-                        </span>
-                      ) : (
-                        <span className="rounded bg-led-ok/15 px-1.5 py-0.5 font-semibold text-led-ok">
-                          SUPPORTED
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <CompatibilityBadge tier={s.compatibility_tier} />
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-muted">
-                      {s.posture_highlights.tls_versions.join(", ")}
-                    </td>
+            {servers.length === 0 ? (
+              <div className="px-4 py-10 text-center font-mono text-xs text-muted">
+                No controllers registered yet.
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-surface-elevated/80 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5">Controller</th>
+                    <th className="px-3 py-2.5">Vendor / Gen</th>
+                    <th className="px-3 py-2.5">Firmware</th>
+                    <th className="px-3 py-2.5">Lifecycle</th>
+                    <th className="px-3 py-2.5">Compatibility</th>
+                    <th className="px-4 py-2.5">TLS Versions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border/80">
+                  {servers.map((s) => (
+                    <tr key={s.id} className="hover:bg-surface-elevated/40">
+                      <td className="px-4 py-2.5 font-mono tabular-nums">
+                        {s.management_address}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {VENDOR_LABELS[s.vendor]} ({s.hardware_generation})
+                      </td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums">{s.firmware_version}</td>
+                      <td className="px-3 py-2.5 font-mono text-[10px]">
+                        {s.firmware_eol ? (
+                          <span className="rounded bg-led-critical/15 px-1.5 py-0.5 font-bold text-led-critical">
+                            END OF LIFE
+                          </span>
+                        ) : (
+                          <span className="rounded bg-led-ok/15 px-1.5 py-0.5 font-semibold text-led-ok">
+                            SUPPORTED
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <CompatibilityBadge tier={s.compatibility_tier} />
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-muted">
+                        {s.posture_highlights?.tls_versions?.length
+                          ? s.posture_highlights.tls_versions.join(", ")
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </Card>
       )}

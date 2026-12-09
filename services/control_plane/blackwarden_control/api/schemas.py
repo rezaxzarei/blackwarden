@@ -19,8 +19,23 @@ class ApiSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-class LoginRequest(ApiSchema):
+class BootstrapRequest(ApiSchema):
+    organization_name: str = Field(..., min_length=2, max_length=128)
+    organization_slug: str = Field(..., min_length=2, max_length=64)
+    admin_email: str = Field(..., min_length=3, max_length=255)
+    admin_full_name: str = Field(..., min_length=2, max_length=128)
+    admin_password: str = Field(..., min_length=12, max_length=256)
+
+
+class BootstrapResponse(ApiSchema):
     organization_id: UUID
+    admin_user_id: UUID
+    access_token: str
+    token_type: str = "bearer"  # noqa: S105
+
+
+class LoginRequest(ApiSchema):
+    organization_id: UUID | None = None
     email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=1, max_length=256)
 
@@ -28,6 +43,33 @@ class LoginRequest(ApiSchema):
 class TokenResponse(ApiSchema):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
+
+
+class UserCreateRequest(ApiSchema):
+    email: str = Field(..., min_length=3, max_length=255)
+    full_name: str = Field(..., min_length=2, max_length=128)
+    role: str = Field(..., min_length=3, max_length=32)
+    password: str = Field(..., min_length=12, max_length=256)
+
+
+class UserUpdateRequest(ApiSchema):
+    full_name: str | None = Field(default=None, min_length=2, max_length=128)
+    role: str | None = Field(default=None, min_length=3, max_length=32)
+    is_active: bool | None = None
+
+
+class UserResponse(ApiSchema):
+    id: UUID
+    organization_id: UUID
+    email: str
+    full_name: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class CurrentUserResponse(UserResponse):
+    permissions: list[str]
 
 
 class CollectorRegisterRequest(ApiSchema):

@@ -5,6 +5,7 @@ description = "Defensive out-of-band server management security assessment, post
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
+authors = [{ name = "Reza Zarei" }]
 dependencies = [
     "pydantic>=2.10.0,<3.0.0",
     "pyyaml>=6.0.2,<7.0.0",
@@ -19,6 +20,13 @@ dependencies = [
     "numpy>=2.0.0,<3.0.0",
     "scikit-learn>=1.5.0,<2.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/rezool/blackwarden"
+Repository = "https://github.com/rezool/blackwarden"
+Issues = "https://github.com/rezool/blackwarden/issues"
+LinkedIn = "https://www.linkedin.com/in/rezaxzarei"
+Telegram = "https://t.me/rezaxzarei"
 
 [dependency-groups]
 dev = [
