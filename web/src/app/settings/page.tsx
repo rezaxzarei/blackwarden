@@ -5,17 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Globe, Lock, LogOut, Shield, Users } from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { LedDot } from "@/components/ui/badge";
 
 const SECURITY_GUARDRAILS = [
   {
     title: "Read-Only Assessment Mode",
     detail:
-      "Collectors never mutate BMC state, reboot hosts, flash firmware, or spray credentials.",
+      "Collectors never mutate hardware state, reboot hosts, flash firmware, or spray credentials.",
   },
   {
-    title: "Zero BMC Credentials in Control Plane",
+    title: "Zero Device Credentials in Control Plane",
     detail:
       "Hardware credentials remain inside isolated OOB Edge Collectors; only HMAC-signed posture snapshots leave the enclave.",
   },
@@ -53,9 +52,12 @@ const RBAC_ROLES = [
   },
 ];
 
+type SettingsSection = "session" | "guardrails" | "rbac" | "maintainer";
+
 export default function SystemSettingsPage() {
   const router = useRouter();
   const { apiBaseUrl, setApiBaseUrl, currentUser, signOut } = useAppPreferences();
+  const [activeSection, setActiveSection] = useState<SettingsSection>("session");
   const [endpointDraft, setEndpointDraft] = useState(apiBaseUrl);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -70,186 +72,240 @@ export default function SystemSettingsPage() {
     router.replace("/login");
   }
 
+  const navItems: Array<{ id: SettingsSection; label: string; icon: React.ReactNode }> = [
+    { id: "session", label: "Session & API", icon: <Shield className="h-4 w-4" /> },
+    { id: "guardrails", label: "Security Guardrails", icon: <Lock className="h-4 w-4" /> },
+    { id: "rbac", label: "RBAC Matrix", icon: <Users className="h-4 w-4" /> },
+    { id: "maintainer", label: "Project & Maintainer", icon: <Globe className="h-4 w-4" /> },
+  ];
+
   return (
-    <div className="space-y-5">
-      <div>
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          CONTROL PLANE GOVERNANCE &amp; TRUST BOUNDARIES
-        </div>
-        <h1 className="mt-1 text-xl font-bold tracking-[-0.025em]">System Settings</h1>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          Control Plane connection, enforced security invariants, RBAC matrix, and maintainer info.
+        </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Session & Endpoint Configuration */}
-        <Card>
-          <CardHeader
-            eyebrow="OPERATOR SESSION &amp; API ENDPOINT"
-            title="Active Control Plane Connection"
-            subtitle="Authenticated HS256 JWT session bound to your organization tenant"
-            action={<Shield className="h-4 w-4 text-accent" />}
-          />
-          <CardBody className="space-y-4 text-xs">
-            {currentUser && (
-              <div className="space-y-2 rounded-chassis border border-border bg-surface-elevated/40 p-3.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">Operator</span>
-                  <span className="font-semibold text-foreground">{currentUser.full_name}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">Email</span>
-                  <span className="text-foreground">{currentUser.email}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">Role</span>
-                  <span className="uppercase text-accent">{currentUser.role}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">Organization ID</span>
-                  <span className="text-[10px] text-muted">{currentUser.organization_id}</span>
-                </div>
-              </div>
-            )}
+      {/* Flowstep 2-Column Settings Architecture */}
+      <div className="flex flex-col items-start gap-6 md:flex-row">
+        {/* Left Sub-Navigation */}
+        <nav
+          aria-label="Settings sections"
+          className="flex w-full shrink-0 gap-1 overflow-x-auto rounded-2xl border border-border/50 bg-card/60 p-2 shadow-sm backdrop-blur-xl md:w-56 md:flex-col"
+        >
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveSection(item.id)}
+              className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${
+                activeSection === item.id
+                  ? "bg-primary/10 font-medium text-primary"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
 
-            <form onSubmit={handleSaveEndpoint} className="space-y-2.5">
-              <label
-                htmlFor="settings-api-url"
-                className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted"
-              >
-                Control Plane API Endpoint
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="settings-api-url"
-                  type="url"
-                  required
-                  value={endpointDraft}
-                  onChange={(e) => {
-                    setEndpointDraft(e.target.value);
-                    setSavedMsg(null);
-                  }}
-                  className="flex-1 rounded-[4px] border border-border bg-surface-elevated px-3 py-1.5 font-mono text-xs text-foreground"
-                />
-                <button
-                  type="submit"
-                  className="rounded-[4px] border border-accent/50 bg-accent/15 px-3 py-1.5 font-mono text-[11px] font-semibold text-accent hover:bg-accent/25"
+        {/* Right Content Card */}
+        <div className="w-full flex-1 rounded-2xl border border-border/60 bg-card/70 p-6 shadow-sm backdrop-blur-xl">
+          {activeSection === "session" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Session &amp; API</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Authenticated HS256 JWT session bound to your organization tenant.
+                </p>
+              </div>
+
+              {currentUser && (
+                <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-background/50 text-sm">
+                  <InfoRow label="Operator" value={currentUser.full_name} />
+                  <InfoRow label="Email" value={currentUser.email} mono />
+                  <InfoRow label="Role" value={currentUser.role.toUpperCase()} mono accent />
+                  <InfoRow label="Organization ID" value={currentUser.organization_id} mono />
+                </div>
+              )}
+
+              <form onSubmit={handleSaveEndpoint} className="space-y-2.5">
+                <label
+                  htmlFor="settings-api-url"
+                  className="block text-xs font-medium text-muted-foreground"
                 >
-                  Save
+                  Control Plane API endpoint
+                </label>
+                <div className="flex flex-wrap gap-3">
+                  <input
+                    id="settings-api-url"
+                    type="url"
+                    required
+                    value={endpointDraft}
+                    onChange={(e) => {
+                      setEndpointDraft(e.target.value);
+                      setSavedMsg(null);
+                    }}
+                    className="h-10 min-w-[240px] flex-1 rounded-xl border border-border/60 bg-background/70 px-3.5 font-mono text-sm text-foreground focus:border-primary focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-10 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                  >
+                    Save
+                  </button>
+                </div>
+                {savedMsg && <p className="text-xs text-chart-4">{savedMsg}</p>}
+              </form>
+
+              <div className="flex flex-wrap items-center gap-3 border-t border-border/50 pt-5">
+                {currentUser?.role === "admin" && (
+                  <Link
+                    href="/users"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-background/70 px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
+                  >
+                    <Users className="h-4 w-4 text-primary" />
+                    Manage team &amp; roles
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign out &amp; revoke token
                 </button>
               </div>
-              {savedMsg && <p className="font-mono text-[11px] text-led-ok">{savedMsg}</p>}
-            </form>
+            </div>
+          )}
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-              {currentUser?.role === "admin" && (
-                <Link
-                  href="/users"
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground hover:border-border-strong"
+          {activeSection === "guardrails" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">
+                  Enforced security guardrails
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Non-bypassable defensive invariants built into the Edge Collector and Control
+                  Plane.
+                </p>
+              </div>
+              <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-background/40">
+                {SECURITY_GUARDRAILS.map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex items-start justify-between gap-4 px-5 py-4"
+                  >
+                    <div>
+                      <div className="text-sm font-medium text-foreground">{item.title}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {item.detail}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-chart-4/35 bg-chart-4/10 px-2.5 py-1 font-mono text-[10px] font-medium text-chart-4">
+                      <LedDot tone="ok" /> Active
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeSection === "rbac" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">RBAC role matrix</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Default-deny permission dependencies enforced server-side on every FastAPI route.
+                </p>
+              </div>
+              <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-background/40">
+                {RBAC_ROLES.map((item) => (
+                  <div key={item.role} className="px-5 py-4">
+                    <div className="font-mono text-sm font-semibold text-primary">{item.role}</div>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {item.scope}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeSection === "maintainer" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">
+                  Blackwarden Maintainer &amp; Channels
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Open-source physical infrastructure security platform maintained by{" "}
+                  <strong className="font-medium text-foreground">Reza Zarei</strong>.
+                </p>
+              </div>
+
+              <div className="grid gap-3">
+                <a
+                  href="https://github.com/rezool/blackwarden"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                 >
-                  <Users className="h-3.5 w-3.5 text-accent" />
-                  Manage Users &amp; Roles
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-critical/40 bg-led-critical/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-led-critical hover:bg-led-critical/20"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out &amp; Revoke Token
-              </button>
-            </div>
-          </CardBody>
-        </Card>
-
-        {/* RBAC Role Matrix */}
-        <Card>
-          <CardHeader
-            eyebrow="SERVER-SIDE ACCESS CONTROL"
-            title="RBAC Role Matrix"
-            subtitle="Default-deny permission dependencies enforced on every API route"
-            action={<Users className="h-4 w-4 text-accent" />}
-          />
-          <div className="divide-y divide-border text-xs">
-            {RBAC_ROLES.map((item) => (
-              <div key={item.role} className="px-4 py-3">
-                <div className="font-mono font-semibold text-accent">{item.role}</div>
-                <p className="mt-0.5 text-muted">{item.scope}</p>
+                  <span className="font-mono text-xs">GitHub · github.com/rezool/blackwarden</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/rezaxzarei"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  <span className="font-mono text-xs">LinkedIn · linkedin.com/in/rezaxzarei</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+                <a
+                  href="https://t.me/rezaxzarei"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 px-4 py-3 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  <span className="font-mono text-xs">Telegram · @rezaxzarei</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
               </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Architecture Safety Guardrails */}
-        <Card>
-          <CardHeader
-            eyebrow="SECURITY INVARIANTS"
-            title="Enforced Platform Guardrails"
-            subtitle="Non-bypassable defensive controls built into Collector and Control Plane"
-            action={<Lock className="h-4 w-4 text-led-ok" />}
-          />
-          <div className="divide-y divide-border text-xs">
-            {SECURITY_GUARDRAILS.map((item) => (
-              <div key={item.title} className="flex items-start justify-between gap-3 px-4 py-3">
-                <div>
-                  <div className="font-mono font-semibold text-foreground">{item.title}</div>
-                  <p className="mt-0.5 text-muted">{item.detail}</p>
-                </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[4px] border border-led-ok/35 bg-led-ok/10 px-2 py-0.5 font-mono text-[10px] font-medium text-led-ok">
-                  <LedDot tone="ok" /> Active
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* Project & Maintainer Info */}
-        <Card>
-          <CardHeader
-            eyebrow="OPEN-SOURCE PROJECT"
-            title="Blackwarden Maintainer & Channels"
-            subtitle="Authorized defensive OOB security platform"
-            action={<Globe className="h-4 w-4 text-accent" />}
-          />
-          <CardBody className="space-y-3 text-xs">
-            <p className="leading-relaxed text-muted">
-              Blackwarden is maintained as an open-source out-of-band server management security
-              platform by <span className="font-semibold text-foreground">Reza Zarei</span>. Report
-              security issues responsibly via GitHub Security Advisories or reach out directly:
-            </p>
-            <div className="grid gap-2 font-mono text-[11px]">
-              <a
-                href="https://github.com/rezool/blackwarden"
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-[4px] border border-border bg-surface-elevated/40 px-3 py-2 text-foreground transition-colors hover:border-accent/50 hover:text-accent"
-              >
-                <span>GitHub · rezool/blackwarden</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href="https://www.linkedin.com/in/rezaxzarei"
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-[4px] border border-border bg-surface-elevated/40 px-3 py-2 text-foreground transition-colors hover:border-accent/50 hover:text-accent"
-              >
-                <span>LinkedIn · linkedin.com/in/rezaxzarei</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href="https://t.me/rezaxzarei"
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-[4px] border border-border bg-surface-elevated/40 px-3 py-2 text-foreground transition-colors hover:border-accent/50 hover:text-accent"
-              >
-                <span>Telegram · @rezaxzarei</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
             </div>
-          </CardBody>
-        </Card>
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  mono = false,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  accent?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-5 py-3">
+      <span className="text-muted-foreground">{label}</span>
+      <span
+        className={`${mono ? "font-mono text-xs" : "font-medium"} ${
+          accent ? "text-primary" : "text-foreground"
+        }`}
+      >
+        {value}
+      </span>
     </div>
   );
 }

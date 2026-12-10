@@ -4,20 +4,22 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Box,
+  Bug,
+  ChevronRight,
   Cpu,
-  FileText,
-  GitCompare,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  ScrollText,
   Search,
-  Server,
   Settings,
-  ShieldAlert,
+  Shield,
+  ShieldCheck,
+  Siren,
   Sun,
   Users,
-  Wrench,
   X,
 } from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
@@ -25,32 +27,44 @@ import { CommandPalette } from "@/components/command-palette";
 import { LedDot } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS = [
-  {
-    title: "POSTURE",
-    items: [
-      { href: "/", label: "Executive Command", icon: LayoutDashboard },
-      { href: "/inventory", label: "Fleet Inventory", icon: Server },
-      { href: "/matrix", label: "20-Vendor Matrix", icon: Cpu },
-      { href: "/findings", label: "Findings & Firmware", icon: ShieldAlert },
-    ],
-  },
-  {
-    title: "INTELLIGENCE",
-    items: [
-      { href: "/anomalies", label: "Drift & ML Outliers", icon: GitCompare },
-      { href: "/hardening", label: "Hardening & Compliance", icon: Wrench },
-    ],
-  },
-  {
-    title: "GOVERNANCE",
-    items: [
-      { href: "/reports", label: "Reports & Audit Chain", icon: FileText },
-      { href: "/users", label: "User Management", icon: Users },
-      { href: "/settings", label: "System Settings", icon: Settings },
-    ],
-  },
+const NAV_ITEMS = [
+  { href: "/", label: "Overview", icon: LayoutDashboard },
+  { href: "/inventory", label: "Assets", icon: Box },
+  { href: "/findings", label: "Findings", icon: Bug },
+  { href: "/hardening", label: "Policies & Hardening", icon: ShieldCheck },
+  { href: "/matrix", label: "Hardware Matrix", icon: Cpu },
+  { href: "/anomalies", label: "Drift & Anomalies", icon: Siren },
+  { href: "/reports", label: "Audit & Reports", icon: ScrollText },
+  { href: "/users", label: "Team", icon: Users },
+  { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+function getPageBreadcrumb(pathname: string): string {
+  if (pathname === "/") return "Overview";
+  if (pathname.startsWith("/inventory/")) return "Asset Detail";
+  const found = NAV_ITEMS.find(
+    (item) => item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`))
+  );
+  return found ? found.label : "Security Operations";
+}
+
+function getInitials(name?: string | null, email?: string | null): string {
+  const source = (name && name.trim()) || (email && email.split("@")[0]) || "OP";
+  const parts = source.split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (parts.length >= 2 && first && last) {
+    return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+function formatRoleLabel(role: string): string {
+  return role
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -86,10 +100,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!isAuthReady || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-foreground">
-        <div className="flex items-center gap-3 rounded-chassis border border-border bg-surface px-5 py-3.5 font-mono text-xs text-muted">
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+        <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/75 px-5 py-3.5 text-xs text-muted-foreground shadow-sm backdrop-blur-xl">
           <LedDot tone="accent" pulse />
-          <span>{isAuthReady ? "Redirecting to authentication..." : "Verifying session..."}</span>
+          <span className="font-mono">
+            {isAuthReady ? "Redirecting to authentication..." : "Verifying operator session..."}
+          </span>
         </div>
       </div>
     );
@@ -100,12 +116,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
+  const pageTitle = getPageBreadcrumb(pathname);
+  const initials = getInitials(currentUser?.full_name, currentUser?.email);
+
   return (
-    <div className="flex min-h-screen bg-canvas text-foreground">
+    <div className="flex min-h-screen bg-background text-foreground">
       {/* WCAG Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-accent focus:px-3 focus:py-1.5 focus:font-mono focus:text-xs focus:font-bold focus:text-black"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-3.5 py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
       >
         Skip to main content
       </a>
@@ -113,177 +132,151 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Left Anodized Rail */}
+      {/* Flowstep Left Glassmorphic Sidebar */}
       <aside
         aria-label="Primary Navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[232px] shrink-0 flex-col border-r border-border bg-surface transition-transform duration-150 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-border/60 bg-sidebar/85 shadow-sm backdrop-blur-xl transition-transform duration-200 lg:static lg:translate-x-0 xl:w-72",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-[52px] items-center justify-between border-b border-border px-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-[4px] border border-accent/50 bg-accent/15 font-mono text-xs font-bold text-accent">
-              BW
-            </div>
-            <div className="leading-none">
-              <div className="font-mono text-xs font-bold tracking-[0.06em] text-foreground">
-                BLACKWARDEN
-              </div>
-              <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                RING -3 OOB CONSOLE
-              </div>
-            </div>
+        {/* Brand Header */}
+        <div className="flex h-20 items-center justify-between border-b border-border/60 px-6">
+          <Link href="/" className="flex items-center gap-3">
+            <Shield className="h-5 w-5 text-primary" />
+            <span className="text-sm font-semibold tracking-wide text-foreground">Blackwarden</span>
           </Link>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="rounded p-1 text-muted hover:text-foreground lg:hidden"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground lg:hidden"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.title}>
-              <div className="px-2.5 pb-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted/80">
-                {group.title}
-              </div>
-              <div className="space-y-0.5">
-                {group.items.map(({ href, label, icon: Icon }) => {
-                  const active =
-                    href === "/"
-                      ? pathname === "/"
-                      : pathname === href || pathname.startsWith(`${href}/`);
-                  return (
-                    <Link
-                      key={href}
-                      href={href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "group relative flex items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150",
-                        active
-                          ? "bg-surface-elevated text-foreground"
-                          : "text-muted hover:bg-surface-elevated/60 hover:text-foreground"
-                      )}
-                    >
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-[2px] rounded-r bg-accent"
-                        />
-                      )}
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 shrink-0 transition-colors",
-                          active ? "text-accent" : "text-muted group-hover:text-foreground"
-                        )}
-                      />
-                      <span className="truncate">{label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        {/* Navigation Links */}
+        <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4 py-6">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active =
+              href === "/"
+                ? pathname === "/"
+                : pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl border-l-2 px-3 py-2.5 text-sm transition-colors",
+                  active
+                    ? "border-l-primary bg-primary/10 font-medium text-primary"
+                    : "border-l-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Bottom Safety Telemetry Footer */}
-        <div className="border-t border-border bg-surface-elevated/30 px-4 py-3 font-mono text-[10px]">
-          <div className="flex items-center gap-2 text-foreground">
-            <LedDot tone="ok" />
-            <span className="font-semibold uppercase tracking-[0.08em]">Read-Only Enforced</span>
+        {/* Read-Only Safety Footer */}
+        <div className="flex flex-col gap-3 border-t border-border/60 px-6 py-5">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <span className="font-mono text-[10px] font-semibold tracking-widest text-primary">
+              READ-ONLY MODE
+            </span>
           </div>
-          <p className="mt-1.5 font-sans text-[11px] leading-snug text-muted">
-            Zero BMC credentials in Control Plane. Auto-reboot &amp; auto-flash disabled.
-          </p>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-muted-foreground">Coverage</span>
+            <span className="font-mono text-[10px] tracking-wide text-foreground">
+              20 VENDORS · 4 DOMAINS
+            </span>
+          </div>
         </div>
       </aside>
 
-      {/* Main Viewport */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Command Bar (52px) */}
-        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-6">
-          <div className="flex items-center gap-2.5">
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col bg-muted/20">
+        {/* Flowstep Floating Glassmorphic Header */}
+        <header className="sticky top-4 z-30 mx-4 mt-4 flex h-16 shrink-0 items-center justify-between gap-4 rounded-2xl border border-border/60 bg-background/75 px-4 shadow-sm backdrop-blur-xl lg:mx-6 lg:mt-5 lg:px-6">
+          <div className="flex min-w-0 items-center gap-3 text-sm">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-[4px] border border-border p-1.5 text-muted hover:text-foreground lg:hidden"
+              className="rounded-xl border border-border/60 p-2 text-muted-foreground hover:bg-muted/40 hover:text-foreground lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
+            <span className="hidden text-muted-foreground sm:inline">Security Operations</span>
+            <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:inline" />
+            <span className="truncate font-medium text-foreground">{pageTitle}</span>
+          </div>
 
+          <div className="flex items-center gap-3 lg:gap-4">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-2 rounded-[4px] border border-border bg-surface-elevated/70 px-2.5 py-1.5 font-mono text-[11px] text-muted transition-colors hover:border-border-strong hover:text-foreground"
+              className="flex h-10 w-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/70 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-border-strong hover:text-foreground md:w-64 md:justify-start md:px-3 xl:w-72"
             >
-              <Search className="h-3.5 w-3.5 text-accent" />
-              <span className="hidden sm:inline">Search IP, rule, or view...</span>
-              <kbd className="ml-2 rounded border border-border bg-surface px-1 py-0.5 text-[9.5px] text-muted">
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="hidden flex-1 truncate md:inline">Search assets, findings...</span>
+              <kbd className="hidden rounded-md border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline">
                 ⌘K
               </kbd>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] text-muted lg:inline-flex">
-              <LedDot tone="ok" />
-              <span>AUDIT CHAIN OK</span>
-            </span>
-
-            {currentUser && (
-              <Link
-                href={currentUser.role === "admin" ? "/users" : "/settings"}
-                className="hidden items-center gap-2 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] text-foreground transition-colors hover:border-border-strong sm:inline-flex"
-              >
-                <span className="max-w-[160px] truncate">{currentUser.email}</span>
-                <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-accent">
-                  {currentUser.role.replace("_", " ")}
-                </span>
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              aria-label="Sign out"
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-muted transition-colors hover:border-led-critical/50 hover:text-led-critical"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Sign Out</span>
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle color theme"
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-foreground transition-colors hover:border-border-strong"
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
             >
-              {theme === "dark" ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-accent" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-foreground" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+
+            {currentUser && (
+              <Link
+                href={currentUser.role === "admin" ? "/users" : "/settings"}
+                className="hidden items-center gap-3 border-l border-border/60 pl-4 transition-opacity hover:opacity-85 sm:flex"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                  {initials}
+                </div>
+                <div className="flex flex-col leading-tight">
+                  <span className="max-w-[140px] truncate text-sm font-medium text-foreground">
+                    {currentUser.full_name || currentUser.email}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatRoleLabel(currentUser.role)}
+                  </span>
+                </div>
+              </Link>
+            )}
           </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-[1400px] flex-1 p-4 lg:p-6">
+        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">
           {children}
         </main>
       </div>

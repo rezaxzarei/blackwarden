@@ -9,13 +9,13 @@ import {
   KeyRound,
   Lock,
   Moon,
+  Shield,
   ShieldCheck,
   Sun,
   UserPlus,
 } from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
 import { ApiError } from "@/lib/api-client";
-import { LedDot } from "@/components/ui/badge";
 
 type AuthMode = "signin" | "bootstrap";
 
@@ -44,12 +44,10 @@ export default function LoginPage() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [endpointUrl, setEndpointUrl] = useState(apiBaseUrl);
 
-  // Sign-In fields
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [organizationId, setOrganizationId] = useState("");
 
-  // Initial Setup (Bootstrap) fields
   const [orgName, setOrgName] = useState("");
   const [orgSlug, setOrgSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -114,7 +112,7 @@ export default function LoginPage() {
       await bootstrapOrganization(
         {
           organization_name: orgName.trim(),
-          organization_slug: (orgSlug.trim() || slugify(orgName)) || "primary-org",
+          organization_slug: orgSlug.trim() || slugify(orgName) || "primary-org",
           admin_email: adminEmail.trim(),
           admin_password: adminPassword,
           admin_full_name: adminName.trim(),
@@ -126,7 +124,9 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Unable to initialize organization. Verify the Control Plane endpoint is running.");
+        setError(
+          "Unable to initialize organization. Verify the Control Plane endpoint is running."
+        );
       }
     } finally {
       setSubmitting(false);
@@ -134,20 +134,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between bg-canvas px-4 py-8 text-foreground">
-      {/* Top Bar */}
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-accent/50 bg-accent/15 font-mono text-xs font-bold text-accent">
-            BW
-          </div>
-          <div className="leading-none">
-            <div className="font-mono text-xs font-bold tracking-[0.08em] text-foreground">
-              BLACKWARDEN
-            </div>
-            <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-              RING -3 OOB SECURITY CONTROL PLANE
-            </div>
+    <div className="relative flex min-h-screen flex-col justify-between bg-background px-4 py-6 text-foreground">
+      {/* Top Floating Bar */}
+      <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between rounded-2xl border border-border/60 bg-card/70 px-6 shadow-sm backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <Shield className="h-5 w-5 text-primary" />
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-sm font-semibold tracking-wide text-foreground">Blackwarden</span>
+            <span className="hidden font-mono text-[10px] uppercase tracking-widest text-muted-foreground sm:inline">
+              Physical Infrastructure Security
+            </span>
           </div>
         </div>
 
@@ -155,73 +151,76 @@ export default function LoginPage() {
           type="button"
           onClick={toggleTheme}
           aria-label="Toggle color theme"
-          className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-foreground transition-colors hover:border-border-strong"
+          className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/70 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
         >
           {theme === "dark" ? (
             <>
-              <Sun className="h-3.5 w-3.5 text-accent" />
+              <Sun className="h-3.5 w-3.5 text-primary" />
               <span>Light</span>
             </>
           ) : (
             <>
-              <Moon className="h-3.5 w-3.5 text-foreground" />
+              <Moon className="h-3.5 w-3.5" />
               <span>Dark</span>
             </>
           )}
         </button>
       </header>
 
-      {/* Main Centered Auth Chassis */}
-      <main className="mx-auto my-8 w-full max-w-[440px]">
-        <div className="overflow-hidden rounded-chassis border border-border-strong bg-surface shadow-2xl">
-          {/* Hardware Header Strip */}
-          <div className="border-b border-border bg-surface-elevated/60 px-6 py-5">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-              <LedDot tone="ok" />
-              <span>Zero-Trust Operator Authentication</span>
+      {/* Main Centered Glassmorphic Auth Card */}
+      <main className="mx-auto my-8 w-full max-w-[460px]">
+        <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/75 shadow-xl backdrop-blur-xl">
+          <div className="border-b border-border/60 px-6 py-6">
+            <div className="flex items-center gap-2">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-primary">
+                Read-Only Control Plane
+              </span>
             </div>
-            <h1 className="mt-2 font-mono text-lg font-bold tracking-[-0.02em] text-foreground">
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground">
               {mode === "signin" ? "Operator Sign In" : "Initialize Control Plane"}
             </h1>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-1 text-sm text-muted-foreground">
               {mode === "signin"
                 ? "Authenticate with your organization credentials to access fleet posture and hardening controls."
                 : "Create the initial organization and primary Administrator account on a fresh deployment."}
             </p>
           </div>
 
-          {/* Mode Tabs */}
-          <div className="grid grid-cols-2 border-b border-border bg-surface-elevated/30 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signin");
-                setError(null);
-              }}
-              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold uppercase tracking-[0.08em] transition-colors ${
-                mode === "signin"
-                  ? "border-accent text-foreground"
-                  : "border-transparent text-muted hover:text-foreground"
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("bootstrap");
-                setError(null);
-              }}
-              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold uppercase tracking-[0.08em] transition-colors ${
-                mode === "bootstrap"
-                  ? "border-accent text-foreground"
-                  : "border-transparent text-muted hover:text-foreground"
-              }`}
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              Initial Setup
-            </button>
+          {/* Pill Tab Switcher */}
+          <div className="px-6 pt-5">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/60 bg-muted/60 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signin");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                  mode === "signin"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("bootstrap");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-medium transition-colors ${
+                  mode === "bootstrap"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Initial Setup
+              </button>
+            </div>
           </div>
 
           {/* Form Body */}
@@ -229,7 +228,7 @@ export default function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2.5 rounded-[4px] border border-led-critical/40 bg-led-critical/10 px-3 py-2.5 text-xs text-led-critical"
+                className="mb-5 flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-xs text-destructive"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
@@ -241,7 +240,7 @@ export default function LoginPage() {
                 <div>
                   <label
                     htmlFor="signin-email"
-                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Email Address
                   </label>
@@ -253,14 +252,14 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@organization.com"
-                    className="mt-1.5 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="signin-password"
-                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Password
                   </label>
@@ -272,7 +271,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="mt-1.5 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -280,7 +279,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowAdvanced((v) => !v)}
-                    className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted hover:text-foreground"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showAdvanced ? (
                       <ChevronUp className="h-3.5 w-3.5" />
@@ -291,11 +290,11 @@ export default function LoginPage() {
                   </button>
 
                   {showAdvanced && (
-                    <div className="mt-3 space-y-3 rounded-[4px] border border-border bg-surface-elevated/40 p-3">
+                    <div className="mt-3 space-y-3 rounded-xl border border-border/60 bg-muted/35 p-4">
                       <div>
                         <label
                           htmlFor="signin-endpoint"
-                          className="block font-mono text-[10px] uppercase tracking-[0.1em] text-muted"
+                          className="block text-xs font-medium text-muted-foreground"
                         >
                           Control Plane API URL
                         </label>
@@ -305,13 +304,13 @@ export default function LoginPage() {
                           value={endpointUrl}
                           onChange={(e) => setEndpointUrl(e.target.value)}
                           placeholder="http://127.0.0.1:8000"
-                          className="mt-1 w-full rounded-[4px] border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-foreground"
+                          className="mt-1.5 h-9 w-full rounded-xl border border-border/60 bg-background/80 px-3 font-mono text-xs text-foreground"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="signin-org"
-                          className="block font-mono text-[10px] uppercase tracking-[0.1em] text-muted"
+                          className="block text-xs font-medium text-muted-foreground"
                         >
                           Organization UUID (Optional — Multi-Tenant)
                         </label>
@@ -321,7 +320,7 @@ export default function LoginPage() {
                           value={organizationId}
                           onChange={(e) => setOrganizationId(e.target.value)}
                           placeholder="Auto-resolved if email is unique"
-                          className="mt-1 w-full rounded-[4px] border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-foreground"
+                          className="mt-1.5 h-9 w-full rounded-xl border border-border/60 bg-background/80 px-3 font-mono text-xs text-foreground"
                         />
                       </div>
                     </div>
@@ -331,19 +330,19 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-[4px] bg-accent px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
-                  <Lock className="h-3.5 w-3.5" />
+                  <Lock className="h-4 w-4" />
                   <span>{submitting ? "Authenticating..." : "Authenticate Session"}</span>
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleBootstrap} className="space-y-3.5">
+              <form onSubmit={handleBootstrap} className="space-y-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label
                       htmlFor="boot-org-name"
-                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                      className="block text-xs font-medium text-muted-foreground"
                     >
                       Organization Name
                     </label>
@@ -354,13 +353,13 @@ export default function LoginPage() {
                       value={orgName}
                       onChange={(e) => handleOrgNameChange(e.target.value)}
                       placeholder="Acme Infrastructure"
-                      className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3 text-sm text-foreground focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="boot-org-slug"
-                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                      className="block text-xs font-medium text-muted-foreground"
                     >
                       Tenant Slug
                     </label>
@@ -375,7 +374,7 @@ export default function LoginPage() {
                         setOrgSlug(e.target.value.toLowerCase());
                       }}
                       placeholder="acme-infra"
-                      className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3 font-mono text-xs text-foreground focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
@@ -383,7 +382,7 @@ export default function LoginPage() {
                 <div>
                   <label
                     htmlFor="boot-admin-name"
-                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Administrator Full Name
                   </label>
@@ -394,14 +393,14 @@ export default function LoginPage() {
                     value={adminName}
                     onChange={(e) => setAdminName(e.target.value)}
                     placeholder="Reza Zarei"
-                    className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="boot-admin-email"
-                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Administrator Email
                   </label>
@@ -412,14 +411,14 @@ export default function LoginPage() {
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
                     placeholder="admin@organization.com"
-                    className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="boot-admin-password"
-                    className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Administrator Password (min 12 chars)
                   </label>
@@ -431,14 +430,14 @@ export default function LoginPage() {
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     placeholder="Minimum 12 characters"
-                    className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/70 px-3.5 text-sm text-foreground focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="boot-endpoint"
-                    className="block font-mono text-[10px] uppercase tracking-[0.1em] text-muted"
+                    className="block text-xs font-medium text-muted-foreground"
                   >
                     Control Plane API URL
                   </label>
@@ -447,16 +446,16 @@ export default function LoginPage() {
                     type="url"
                     value={endpointUrl}
                     onChange={(e) => setEndpointUrl(e.target.value)}
-                    className="mt-1 w-full rounded-[4px] border border-border bg-surface-elevated px-3 py-1.5 font-mono text-xs text-foreground"
+                    className="mt-1.5 h-9 w-full rounded-xl border border-border/60 bg-background/70 px-3 font-mono text-xs text-foreground"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-[4px] bg-accent px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-4 w-4" />
                   <span>{submitting ? "Initializing..." : "Create Organization & Admin"}</span>
                 </button>
               </form>
@@ -466,7 +465,7 @@ export default function LoginPage() {
       </main>
 
       {/* Footer Security Posture Notice */}
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-border pt-4 font-mono text-[10px] text-muted">
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-4 font-mono text-[11px] text-muted-foreground">
         <span>Argon2id Password Hashing · HS256 Short-Lived JWT · JTI Revocation</span>
         <span>Read-Only Assessment Mode Enforced</span>
       </footer>

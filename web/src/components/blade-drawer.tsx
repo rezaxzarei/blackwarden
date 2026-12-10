@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Cpu, Lock, ShieldAlert, Wrench, X } from "lucide-react";
 import { CompatibilityBadge, LedDot, SeverityBadge } from "@/components/ui/badge";
-import { VENDOR_LABELS } from "@/lib/utils";
+import { DOMAIN_LABELS, VENDOR_LABELS } from "@/lib/utils";
 import type { SecurityFinding, ServerSummary } from "@/lib/types";
 
 export function BladeInspectorDrawer({
@@ -33,32 +33,32 @@ export function BladeInspectorDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={`Hardware inspector for ${server.hostname ?? server.management_address}`}
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-md flex-col border-l border-border bg-surface shadow-2xl"
+        className="flex h-full w-full max-w-md flex-col border-l border-border/60 bg-card/95 shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Hardware Bezel Drawer Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-border bg-surface-elevated/60 px-5 py-4">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-border/60 bg-muted/30 px-6 py-5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               <LedDot tone={risk >= 50 ? "critical" : "ok"} pulse={risk >= 50} />
               <span>{server.enclave_name}</span>
               <span>·</span>
-              <span>{VENDOR_LABELS[server.vendor]}</span>
+              <span>{DOMAIN_LABELS[server.asset_domain ?? "compute_bmc"]}</span>
             </div>
-            <h2 className="mt-1 truncate font-mono text-base font-bold text-foreground">
+            <h2 className="mt-1.5 truncate text-lg font-semibold tracking-tight text-foreground">
               {server.hostname ?? server.management_address}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
               <span>{server.management_address}</span>
               <span>·</span>
-              <span>FW {server.firmware_version}</span>
+              <span>{VENDOR_LABELS[server.vendor]}</span>
               <CompatibilityBadge tier={server.compatibility_tier} />
             </div>
           </div>
@@ -66,47 +66,49 @@ export function BladeInspectorDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close hardware inspector"
-            className="rounded-[4px] border border-border p-1.5 text-muted hover:border-border-strong hover:text-foreground"
+            className="rounded-xl border border-border/60 p-2 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Drawer Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+        {/* Content */}
+        <div className="flex-1 space-y-5 overflow-y-auto p-6 text-xs">
           {/* Risk Bar */}
-          <div className="rounded-chassis border border-border bg-surface-elevated/40 p-3.5">
+          <div className="rounded-2xl border border-border/60 bg-muted/35 p-4">
             <div className="flex items-baseline justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+              <span className="text-xs font-medium text-muted-foreground">
                 Deterministic Risk Score
               </span>
               <span
-                className={`font-mono text-xl font-bold tabular-nums ${
-                  risk >= 60 ? "text-led-critical" : risk >= 30 ? "text-accent" : "text-led-ok"
+                className={`font-mono text-2xl font-semibold tabular-nums ${
+                  risk >= 60 ? "text-destructive" : risk >= 30 ? "text-chart-3" : "text-chart-4"
                 }`}
               >
-                {risk.toFixed(1)} <span className="text-xs font-normal text-muted">/ 100</span>
+                {risk.toFixed(1)}{" "}
+                <span className="text-xs font-normal text-muted-foreground">/ 100</span>
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border">
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className={`h-full transition-all duration-200 ${
-                  risk >= 60 ? "bg-led-critical" : risk >= 30 ? "bg-accent" : "bg-led-ok"
+                className={`h-full rounded-full transition-all duration-200 ${
+                  risk >= 60 ? "bg-destructive" : risk >= 30 ? "bg-chart-3" : "bg-chart-4"
                 }`}
                 style={{ width: `${Math.min(100, risk)}%` }}
               />
             </div>
           </div>
 
-          {/* Ring -3 & OEM Hardware Telemetry */}
+          {/* Hardware Telemetry */}
           <div>
-            <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              <Cpu className="h-3.5 w-3.5 text-accent" />
-              Ring -3 &amp; OEM Silicon Telemetry
+            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-foreground">
+              <Cpu className="h-4 w-4 text-primary" />
+              Hardware &amp; Control Plane Telemetry
             </div>
-            <div className="divide-y divide-border rounded-chassis border border-border">
+            <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-background/40">
               <SpecRow label="Hardware Generation" value={server.hardware_generation} />
-              <SpecRow label="Server Model" value={server.server_model ?? "Not reported"} />
+              <SpecRow label="Model" value={server.server_model ?? "Not reported"} />
+              <SpecRow label="Firmware Version" value={server.firmware_version} />
               {highlights ? (
                 <>
                   <SpecRow
@@ -138,24 +140,24 @@ export function BladeInspectorDrawer({
                   ))}
                 </>
               ) : (
-                <SpecRow label="Extended OEM Snapshot" value="Awaiting collector snapshot" />
+                <SpecRow label="Extended Snapshot" value="Awaiting collector telemetry" />
               )}
             </div>
           </div>
 
-          {/* TLS Trust Pin */}
+          {/* TLS Policy */}
           <div>
-            <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              <Lock className="h-3.5 w-3.5 text-led-ok" />
-              TLS Policy &amp; Leaf Pin
+            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-foreground">
+              <Lock className="h-4 w-4 text-chart-4" />
+              TLS Policy &amp; Trust Pin
             </div>
-            <div className="rounded-chassis border border-border bg-surface-elevated/30 p-3 font-mono text-[11px]">
+            <div className="rounded-2xl border border-border/60 bg-background/40 p-4 font-mono text-xs">
               <div className="flex justify-between">
-                <span className="text-muted">Policy</span>
+                <span className="text-muted-foreground">Policy</span>
                 <span>{server.tls_policy ?? "verify_strict"}</span>
               </div>
-              <div className="mt-1 flex justify-between">
-                <span className="text-muted">Protocols</span>
+              <div className="mt-1.5 flex justify-between">
+                <span className="text-muted-foreground">Protocols</span>
                 <span>
                   {highlights?.tls_versions?.length
                     ? highlights.tls_versions.join(", ")
@@ -163,9 +165,9 @@ export function BladeInspectorDrawer({
                 </span>
               </div>
               {server.pinned_cert_sha256 && (
-                <div className="mt-2 border-t border-border pt-2">
-                  <div className="text-[10px] text-muted">SHA-256 Leaf Pin</div>
-                  <div className="mt-0.5 break-all text-[10px] text-foreground/85">
+                <div className="mt-2.5 border-t border-border/50 pt-2.5">
+                  <div className="text-[10px] text-muted-foreground">SHA-256 Leaf Pin</div>
+                  <div className="mt-1 break-all text-[11px] text-foreground/85">
                     {server.pinned_cert_sha256}
                   </div>
                 </div>
@@ -173,23 +175,28 @@ export function BladeInspectorDrawer({
             </div>
           </div>
 
-          {/* Active Findings */}
+          {/* Findings */}
           <div>
-            <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              <ShieldAlert className="h-3.5 w-3.5 text-led-critical" />
+            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-foreground">
+              <ShieldAlert className="h-4 w-4 text-destructive" />
               Active Findings ({deviceFindings.length})
             </div>
             {deviceFindings.length === 0 ? (
-              <div className="rounded-chassis border border-led-ok/30 bg-led-ok/5 p-3 text-led-ok">
-                Zero active deterministic findings on this controller.
+              <div className="rounded-2xl border border-chart-4/30 bg-chart-4/10 p-3.5 text-chart-4">
+                Zero active deterministic findings on this device.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {deviceFindings.map((f) => (
-                  <div key={f.finding_id} className="rounded-chassis border border-border p-3">
+                  <div
+                    key={f.finding_id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-3.5"
+                  >
                     <div className="flex items-center gap-2">
                       <SeverityBadge severity={f.severity} />
-                      <span className="font-mono text-[11px] text-muted">{f.rule_id}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {f.rule_id}
+                      </span>
                     </div>
                     <p className="mt-1.5 font-medium text-foreground">{f.title}</p>
                   </div>
@@ -200,19 +207,19 @@ export function BladeInspectorDrawer({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center gap-2 border-t border-border bg-surface-elevated/40 px-5 py-3.5">
+        <div className="flex items-center gap-3 border-t border-border/60 bg-muted/25 px-6 py-4">
           <Link
             href={`/inventory/${server.id}`}
             onClick={onClose}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] border border-accent/50 bg-accent/15 px-3 py-2 font-mono text-xs font-semibold text-accent transition-colors hover:bg-accent/25"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
           >
-            Full Hardware Profile
+            Full Asset Profile
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
           <Link
             href="/hardening"
             onClick={onClose}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-border bg-surface px-3 py-2 font-mono text-xs font-medium text-foreground hover:border-border-strong"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-background/70 px-4 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
           >
             <Wrench className="h-3.5 w-3.5" />
             Harden
@@ -225,9 +232,9 @@ export function BladeInspectorDrawer({
 
 function SpecRow({ label, value, bad = false }: { label: string; value: string; bad?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2">
-      <span className="text-muted">{label}</span>
-      <span className={`font-mono font-medium ${bad ? "text-led-critical" : "text-foreground"}`}>
+    <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`font-mono font-medium ${bad ? "text-destructive" : "text-foreground"}`}>
         {value}
       </span>
     </div>

@@ -31,14 +31,15 @@ export default function HardeningAndCompliancePage() {
   const activePlan = plans[selectedPlanIdx] ?? plans[0];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          COMPLIANCE BENCHMARKS &amp; REMEDIATION-AS-CODE
-        </div>
-        <h1 className="mt-1 text-xl font-bold tracking-[-0.025em]">
-          Hardening &amp; Compliance Workbench
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Policies &amp; Hardening
         </h1>
+        <p className="text-sm text-muted-foreground">
+          Compliance benchmarks and GitOps-safe Remediation-as-Code artifacts across all 20
+          enterprise hardware vendors.
+        </p>
       </div>
 
       {/* Compliance Framework Cards */}
@@ -46,36 +47,36 @@ export default function HardeningAndCompliancePage() {
         <div className="grid gap-4 md:grid-cols-3">
           {compliance.map((fw) => (
             <Card key={fw.framework_id}>
-              <CardBody className="space-y-3">
+              <CardBody className="space-y-4">
                 <div className="flex items-baseline justify-between">
-                  <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-accent">
+                  <span className="font-mono text-xs font-semibold tracking-wider text-primary">
                     {fw.framework_id}
                   </span>
-                  <span className="font-mono text-xl font-bold tabular-nums">
+                  <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                     {fw.compliance_percent}%
                   </span>
                 </div>
-                <div className="text-xs font-medium text-foreground">{fw.framework_name}</div>
-                <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-border">
+                <div className="text-sm font-medium text-foreground">{fw.framework_name}</div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full bg-accent transition-all duration-200"
+                    className="h-full rounded-full bg-primary transition-all duration-300"
                     style={{ width: `${fw.compliance_percent}%` }}
                   />
                 </div>
-                <div className="flex justify-between font-mono text-[10px] text-muted tabular-nums">
-                  <span className="text-led-ok">{fw.passed_controls} PASSED</span>
-                  <span className="text-led-critical">{fw.failed_controls} FAILING</span>
+                <div className="flex justify-between font-mono text-xs tabular-nums">
+                  <span className="text-chart-4">{fw.passed_controls} passed</span>
+                  <span className="text-destructive">{fw.failed_controls} failing</span>
                 </div>
-                <div className="space-y-1.5 border-t border-border pt-2.5 text-xs">
+                <div className="space-y-2 border-t border-border/50 pt-3 text-xs">
                   {fw.controls.slice(0, 4).map((ctrl) => (
                     <div key={ctrl.control_id} className="flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-[11px] text-foreground/90">
+                      <span className="truncate font-mono text-foreground/90">
                         {ctrl.control_id}
                       </span>
                       {ctrl.passed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-led-ok" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-chart-4" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 shrink-0 text-led-critical" />
+                        <XCircle className="h-4 w-4 shrink-0 text-destructive" />
                       )}
                     </div>
                   ))}
@@ -86,9 +87,9 @@ export default function HardeningAndCompliancePage() {
         </div>
       ) : (
         <Card>
-          <CardBody className="py-8 text-center font-mono text-xs text-muted">
+          <CardBody className="py-10 text-center text-sm text-muted-foreground">
             Compliance posture across CIS, NIST SP 800-193, and ISO 27001 will populate once
-            management controller assessments are ingested.
+            hardware assessments are ingested.
           </CardBody>
         </Card>
       )}
@@ -96,29 +97,28 @@ export default function HardeningAndCompliancePage() {
       {/* Remediation-as-Code Workbench */}
       <Card>
         <CardHeader
-          eyebrow="GITOPS SAFE · DRY-RUN BY DEFAULT · ZERO AUTO-REBOOT"
-          title="Remediation-as-Code Artifacts"
-          subtitle="Exportable Ansible playbooks, vendor CLI scripts (ilorest / racadm / sum), and Redfish PATCH previews"
-          action={<ShieldCheck className="h-4 w-4 text-led-ok" />}
+          title="Remediation-as-Code artifacts"
+          subtitle="Exportable Ansible playbooks, vendor CLI scripts (ilorest / racadm / EOS / PAN-OS / ONTAP), and Redfish PATCH previews"
+          action={<ShieldCheck className="h-4 w-4 text-chart-4" />}
         />
-        <CardBody className="space-y-4">
+        <CardBody className="space-y-5">
           {plans.length === 0 ? (
-            <div className="py-8 text-center font-mono text-xs text-muted">
-              No Remediation-as-Code plans generated yet. Generate plans via the Control Plane API
-              after ingesting findings for your fleet.
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              No Remediation-as-Code plans generated yet. Plans are created automatically when
+              findings are evaluated for your managed infrastructure.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 {plans.map((plan, idx) => (
                   <button
                     key={plan.plan_id}
                     type="button"
                     onClick={() => setSelectedPlanIdx(idx)}
-                    className={`rounded-[4px] border px-3 py-2 text-left transition-colors ${
+                    className={`rounded-xl border px-4 py-2.5 text-left transition-colors ${
                       idx === selectedPlanIdx
-                        ? "border-accent bg-accent/10 text-foreground"
-                        : "border-border bg-surface-elevated/40 text-muted hover:border-border-strong hover:text-foreground"
+                        ? "border-primary bg-primary/10 text-foreground shadow-xs"
+                        : "border-border/60 bg-background/60 text-muted-foreground hover:border-border-strong hover:text-foreground"
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export default function HardeningAndCompliancePage() {
                         {plan.management_address}
                       </span>
                     </div>
-                    <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.06em]">
+                    <div className="mt-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
                       {plan.artifact_format.replaceAll("_", " ")}
                     </div>
                   </button>
@@ -137,19 +137,17 @@ export default function HardeningAndCompliancePage() {
               {activePlan && (
                 <div className="space-y-4">
                   <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="rounded-chassis border border-border bg-surface-elevated/40 p-3.5 text-xs">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-                        Expected Security Impact
+                    <div className="rounded-2xl border border-border/60 bg-muted/35 p-4 text-xs">
+                      <div className="text-xs font-semibold text-primary">
+                        Expected security impact
                       </div>
                       <p className="mt-1.5 leading-relaxed text-foreground/90">
                         {activePlan.expected_security_impact}
                       </p>
                     </div>
-                    <div className="rounded-chassis border border-border bg-surface-elevated/40 p-3.5 text-xs">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-led-ok">
-                        Rollback Runbook
-                      </div>
-                      <pre className="mt-1.5 whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-muted">
+                    <div className="rounded-2xl border border-border/60 bg-muted/35 p-4 text-xs">
+                      <div className="text-xs font-semibold text-chart-4">Rollback runbook</div>
+                      <pre className="mt-1.5 whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-muted-foreground">
                         {activePlan.rollback_guidance}
                       </pre>
                     </div>
@@ -172,6 +170,11 @@ export default function HardeningAndCompliancePage() {
           )}
         </CardBody>
       </Card>
+
+      <div className="rounded-xl border border-border/50 bg-muted/45 px-4 py-3 text-sm text-muted-foreground backdrop-blur-lg">
+        Read-only safety invariant: Blackwarden generates dry-run artifacts for operator review and
+        never auto-reboots servers, flashes firmware, or mutates production hardware directly.
+      </div>
     </div>
   );
 }

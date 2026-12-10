@@ -13,15 +13,15 @@ import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
-  title: "Blackwarden — Out-of-Band Bare-Metal Security Console",
+  title: "Blackwarden — Physical Infrastructure Security Console",
   description:
-    "Defensive security posture, deterministic Ring -3 risk intelligence, explainable peer-group analytics, and Remediation-as-Code for HPE iLO, Dell iDRAC, Supermicro BMC, and OpenBMC.",
+    "Read-only out-of-band security posture, deterministic risk intelligence, explainable peer-group analytics, and Remediation-as-Code across 20 enterprise hardware vendors.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="font-sans">
+      <body className="min-h-screen bg-background font-sans text-foreground">
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>

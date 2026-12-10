@@ -12,12 +12,12 @@ export function LedDot({
   label?: string;
 }) {
   const colorMap: Record<typeof tone, string> = {
-    critical: "bg-led-critical",
-    high: "bg-led-high",
-    ok: "bg-led-ok",
-    accent: "bg-accent",
-    ml: "bg-led-ml",
-    muted: "bg-muted/60",
+    critical: "bg-destructive",
+    high: "bg-chart-3",
+    ok: "bg-chart-4",
+    accent: "bg-primary",
+    ml: "bg-chart-2",
+    muted: "bg-muted-foreground/60",
   };
   return (
     <span
@@ -31,35 +31,38 @@ export function LedDot({
   );
 }
 
-const SEVERITY_STYLES: Record<Severity, { wrap: string; dot: "critical" | "high" | "accent" | "muted" }> = {
+const SEVERITY_STYLES: Record<
+  Severity,
+  { wrap: string; dot: "critical" | "high" | "accent" | "muted" }
+> = {
   critical: {
-    wrap: "border-led-critical/40 bg-led-critical/10 text-led-critical",
+    wrap: "border-destructive/35 bg-destructive/10 text-destructive",
     dot: "critical",
   },
   high: {
-    wrap: "border-led-high/40 bg-led-high/10 text-led-high",
-    dot: "high",
-  },
-  medium: {
-    wrap: "border-accent/40 bg-accent/10 text-accent",
+    wrap: "border-primary/35 bg-primary/10 text-primary",
     dot: "accent",
   },
+  medium: {
+    wrap: "border-chart-3/35 bg-chart-3/10 text-chart-3",
+    dot: "high",
+  },
   low: {
-    wrap: "border-border-strong bg-surface-elevated text-foreground/80",
+    wrap: "border-border bg-muted/70 text-foreground/85",
     dot: "muted",
   },
   informational: {
-    wrap: "border-border bg-surface-elevated text-muted",
+    wrap: "border-border/60 bg-muted/50 text-muted-foreground",
     dot: "muted",
   },
 };
 
 const TIER_STYLES: Record<CompatibilityTier, string> = {
-  fully_tested: "border-led-ok/35 bg-led-ok/10 text-led-ok",
-  partially_supported: "border-accent/35 bg-accent/10 text-accent",
-  experimental: "border-led-ml/35 bg-led-ml/10 text-led-ml",
-  unsupported: "border-border bg-surface-elevated text-muted",
-  end_of_life: "border-led-critical/35 bg-led-critical/10 text-led-critical",
+  fully_tested: "border-chart-4/35 bg-chart-4/10 text-chart-4",
+  partially_supported: "border-chart-3/35 bg-chart-3/10 text-chart-3",
+  experimental: "border-chart-2/35 bg-chart-2/10 text-chart-2",
+  unsupported: "border-border bg-muted/60 text-muted-foreground",
+  end_of_life: "border-destructive/35 bg-destructive/10 text-destructive",
 };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
@@ -67,7 +70,7 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em]",
+        "inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]",
         style.wrap
       )}
     >
@@ -81,7 +84,7 @@ export function CompatibilityBadge({ tier }: { tier: CompatibilityTier }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em]",
+        "inline-flex items-center rounded-lg border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.05em]",
         TIER_STYLES[tier]
       )}
     >
@@ -93,16 +96,16 @@ export function CompatibilityBadge({ tier }: { tier: CompatibilityTier }) {
 export function SignalTypeBadge({ kind }: { kind: "deterministic" | "statistical_ml" }) {
   if (kind === "deterministic") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-ok/35 bg-led-ok/10 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-led-ok">
+      <span className="inline-flex items-center gap-1.5 rounded-lg border border-chart-4/30 bg-chart-4/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-chart-4">
         <LedDot tone="ok" />
-        Deterministic
+        Verified
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-ml/40 bg-led-ml/10 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-led-ml">
+    <span className="inline-flex items-center gap-1.5 rounded-lg border border-chart-2/35 bg-chart-2/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-chart-2">
       <LedDot tone="ml" />
-      Statistical ML · Triage Only
+      Statistical
     </span>
   );
 }

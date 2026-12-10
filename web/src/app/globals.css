@@ -2,36 +2,75 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Flowstep OKLCH Design Tokens — Light Appearance */
 :root {
   --font-ibm-plex-sans: "IBM Plex Sans";
   --font-jetbrains-mono: "JetBrains Mono";
-  --canvas: 244 245 247;
-  --surface: 255 255 255;
-  --surface-elevated: 236 238 242;
-  --border: 215 219 227;
-  --border-strong: 189 195 207;
-  --foreground: 17 19 24;
-  --muted: 91 100 117;
-  --accent: 184 125 20;
-  --led-critical: 220 38 38;
-  --led-high: 234 88 12;
-  --led-ok: 5 150 105;
-  --led-ml: 124 58 237;
+
+  --background-ch: 0.985 0.004 280;
+  --foreground-ch: 0.19 0.018 275;
+  --card-ch: 0.998 0.003 280;
+  --popover-ch: 0.998 0.003 280;
+  --sidebar-ch: 0.976 0.006 280;
+
+  --primary-ch: 0.48 0.16 8;
+  --primary-foreground-ch: 0.99 0.005 10;
+
+  --secondary-ch: 0.95 0.012 275;
+  --secondary-foreground-ch: 0.25 0.025 275;
+
+  --muted-ch: 0.955 0.009 275;
+  --muted-foreground-ch: 0.43 0.022 275;
+
+  --accent-ch: 0.94 0.018 8;
+  --accent-foreground-ch: 0.28 0.045 8;
+
+  --destructive-ch: 0.51 0.19 25;
+
+  --border-ch: 0.89 0.012 275;
+  --border-strong-ch: 0.82 0.016 275;
+  --input-ch: 0.87 0.018 275;
+  --ring-ch: 0.56 0.16 8;
+
+  --chart-1-ch: 0.55 0.17 8;
+  --chart-2-ch: 0.56 0.14 245;
+  --chart-3-ch: 0.69 0.14 78;
+  --chart-4-ch: 0.56 0.12 180;
+  --chart-5-ch: 0.56 0.13 305;
 }
 
+/* Flowstep OKLCH Design Tokens — Obsidian Dark Appearance */
 .dark {
-  --canvas: 9 10 12;
-  --surface: 16 18 22;
-  --surface-elevated: 22 25 32;
-  --border: 34 38 49;
-  --border-strong: 52 58 74;
-  --foreground: 237 239 244;
-  --muted: 135 144 162;
-  --accent: 229 169 59;
-  --led-critical: 239 68 68;
-  --led-high: 249 115 22;
-  --led-ok: 16 185 129;
-  --led-ml: 167 139 250;
+  --background-ch: 0.16 0.015 275;
+  --foreground-ch: 0.95 0.009 280;
+  --card-ch: 0.205 0.018 275;
+  --popover-ch: 0.225 0.02 275;
+  --sidebar-ch: 0.19 0.016 275;
+
+  --primary-ch: 0.72 0.13 8;
+  --primary-foreground-ch: 0.18 0.02 275;
+
+  --secondary-ch: 0.27 0.02 275;
+  --secondary-foreground-ch: 0.93 0.01 280;
+
+  --muted-ch: 0.25 0.02 275;
+  --muted-foreground-ch: 0.75 0.018 280;
+
+  --accent-ch: 0.29 0.045 8;
+  --accent-foreground-ch: 0.96 0.008 10;
+
+  --destructive-ch: 0.66 0.16 25;
+
+  --border-ch: 0.31 0.018 275;
+  --border-strong-ch: 0.38 0.02 275;
+  --input-ch: 0.33 0.018 275;
+  --ring-ch: 0.72 0.13 8;
+
+  --chart-1-ch: 0.72 0.14 8;
+  --chart-2-ch: 0.73 0.13 245;
+  --chart-3-ch: 0.8 0.13 78;
+  --chart-4-ch: 0.72 0.12 180;
+  --chart-5-ch: 0.73 0.13 305;
 }
 
 @layer base {
@@ -42,10 +81,10 @@
     color-scheme: light;
   }
   body {
-    @apply bg-canvas font-sans text-foreground antialiased selection:bg-accent/25;
+    @apply bg-background font-sans text-foreground antialiased selection:bg-primary/25;
   }
   *:focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
+    @apply outline-none ring-2 ring-ring/70 ring-offset-2 ring-offset-background;
   }
 }
 
@@ -53,32 +92,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Machined chassis panel with subtle top bevel */
-.chassis-panel {
-  @apply rounded-chassis border border-border bg-surface;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
+/* Flowstep translucent elevated glass surface */
+.glass-card {
+  @apply rounded-2xl border border-border/60 bg-card/70 shadow-sm backdrop-blur-xl;
 }
 
-/* Subtle dot-grid engineering canvas texture for hero backdrop */
+.chassis-panel {
+  @apply rounded-2xl border border-border/60 bg-card/70 shadow-sm backdrop-blur-xl;
+}
+
+/* Subtle dot-grid engineering backdrop */
 .rack-grid-bg {
-  background-image: radial-gradient(rgb(var(--border)) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-image: radial-gradient(oklch(var(--border-ch) / 0.55) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 /* Controlled LED fault pulse respecting reduced-motion */
 @keyframes ledPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgb(var(--led-critical) / 0.55);
+    box-shadow: 0 0 0 0 oklch(var(--destructive-ch) / 0.5);
   }
   50% {
-    opacity: 0.72;
-    box-shadow: 0 0 8px 2px rgb(var(--led-critical) / 0.3);
+    opacity: 0.75;
+    box-shadow: 0 0 8px 2px oklch(var(--destructive-ch) / 0.25);
   }
 }
 
 .led-fault-pulse {
-  animation: ledPulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: ledPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

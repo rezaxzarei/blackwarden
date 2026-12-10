@@ -10,70 +10,22 @@ import { VENDOR_LABELS } from "@/lib/utils";
 
 interface PaletteItem {
   id: string;
-  group: "Navigate" | "Controllers" | "Findings";
+  group: "Navigate" | "Assets" | "Findings";
   label: string;
   meta: string;
   href: string;
 }
 
 const ROUTE_ITEMS: PaletteItem[] = [
-  { id: "r-home", group: "Navigate", label: "Executive Command", meta: "/", href: "/" },
-  {
-    id: "r-inv",
-    group: "Navigate",
-    label: "Fleet Inventory & Collectors",
-    meta: "/inventory",
-    href: "/inventory",
-  },
-  {
-    id: "r-mat",
-    group: "Navigate",
-    label: "20-Vendor Hardware Hardening Matrix",
-    meta: "/matrix",
-    href: "/matrix",
-  },
-  {
-    id: "r-find",
-    group: "Navigate",
-    label: "Findings & Firmware Lifecycle",
-    meta: "/findings",
-    href: "/findings",
-  },
-  {
-    id: "r-anom",
-    group: "Navigate",
-    label: "Drift & Peer-Group ML Outliers",
-    meta: "/anomalies",
-    href: "/anomalies",
-  },
-  {
-    id: "r-hard",
-    group: "Navigate",
-    label: "Hardening & Compliance Center",
-    meta: "/hardening",
-    href: "/hardening",
-  },
-  {
-    id: "r-rep",
-    group: "Navigate",
-    label: "Reports & Audit Hash Chain",
-    meta: "/reports",
-    href: "/reports",
-  },
-  {
-    id: "r-users",
-    group: "Navigate",
-    label: "User Management & RBAC",
-    meta: "/users",
-    href: "/users",
-  },
-  {
-    id: "r-set",
-    group: "Navigate",
-    label: "System Settings",
-    meta: "/settings",
-    href: "/settings",
-  },
+  { id: "r-home", group: "Navigate", label: "Overview", meta: "/", href: "/" },
+  { id: "r-inv", group: "Navigate", label: "Assets & Collectors", meta: "/inventory", href: "/inventory" },
+  { id: "r-mat", group: "Navigate", label: "20-Vendor Hardware Matrix", meta: "/matrix", href: "/matrix" },
+  { id: "r-find", group: "Navigate", label: "Findings & Firmware Lifecycle", meta: "/findings", href: "/findings" },
+  { id: "r-anom", group: "Navigate", label: "Drift & Anomalies", meta: "/anomalies", href: "/anomalies" },
+  { id: "r-hard", group: "Navigate", label: "Policies & Hardening", meta: "/hardening", href: "/hardening" },
+  { id: "r-rep", group: "Navigate", label: "Audit Log & Reports", meta: "/reports", href: "/reports" },
+  { id: "r-users", group: "Navigate", label: "Team & RBAC", meta: "/users", href: "/users" },
+  { id: "r-set", group: "Navigate", label: "Settings", meta: "/settings", href: "/settings" },
 ];
 
 export function CommandPalette({
@@ -108,7 +60,7 @@ export function CommandPalette({
   const allItems = useMemo<PaletteItem[]>(() => {
     const serverItems: PaletteItem[] = servers.map((s) => ({
       id: `srv-${s.id}`,
-      group: "Controllers",
+      group: "Assets",
       label: `${s.hostname ?? s.management_address} (${s.management_address})`,
       meta: `${VENDOR_LABELS[s.vendor]} · ${s.hardware_generation} · Risk ${s.latest_risk_score?.toFixed(1) ?? "--"}`,
       href: `/inventory/${s.id}`,
@@ -167,41 +119,41 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-20 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pt-20 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Blackwarden Command Palette"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-chassis border border-border-strong bg-surface shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-border/70 bg-popover/95 shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-          <Search className="h-4 w-4 text-accent" />
+        <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3.5">
+          <Search className="h-4 w-4 text-primary" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to server IP, rule ID (BMC-IPMI-001), or view..."
-            aria-label="Search commands, controllers, and findings"
-            className="w-full bg-transparent font-mono text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-0"
+            placeholder="Search assets, IPs, policy rules, or screens..."
+            aria-label="Search commands, assets, and findings"
+            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
           />
-          <kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-muted">
+          <kbd className="rounded-md border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             ESC
           </kbd>
         </div>
 
         <div className="max-h-80 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center font-mono text-xs text-muted">
-              No matching controllers, findings, or views.
+            <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+              No matching assets, findings, or views.
             </div>
           ) : (
             filtered.map((item, idx) => {
               const Icon =
-                item.group === "Controllers"
+                item.group === "Assets"
                   ? Server
                   : item.group === "Findings"
                     ? ShieldAlert
@@ -215,17 +167,19 @@ export function CommandPalette({
                     router.push(item.href);
                     onClose();
                   }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-[4px] px-3 py-2 text-left text-xs transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
                     idx === activeIndex
-                      ? "bg-accent/15 text-foreground"
-                      : "text-muted hover:bg-surface-elevated hover:text-foreground"
+                      ? "bg-primary/10 text-foreground"
+                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0 text-primary" />
                     <div className="min-w-0">
                       <div className="truncate font-medium text-foreground">{item.label}</div>
-                      <div className="truncate font-mono text-[10px] text-muted">{item.meta}</div>
+                      <div className="truncate font-mono text-[11px] text-muted-foreground">
+                        {item.meta}
+                      </div>
                     </div>
                   </div>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 opacity-60" />

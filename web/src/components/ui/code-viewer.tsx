@@ -29,44 +29,44 @@ export function CodeViewer({
   };
 
   return (
-    <div className="overflow-hidden rounded-chassis border border-border bg-[#0B0D11] text-[#E5E9F0]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222631] bg-[#12151C] px-3.5 py-2">
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-background/90 text-foreground shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/50 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <Terminal className="h-3.5 w-3.5 text-accent" />
-          <span className="font-mono text-[11px] font-medium text-[#C8D0DC]">{title}</span>
+          <Terminal className="h-3.5 w-3.5 text-primary" />
+          <span className="font-mono text-xs font-medium text-foreground">{title}</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#2D3342] bg-[#181C25] px-2.5 py-1 font-mono text-[11px] text-[#DCE2EC] transition-colors hover:border-accent/50 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-card/70 px-3 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary/40 hover:bg-card"
           >
             {copied ? (
-              <Check className="h-3 w-3 text-led-ok" />
+              <Check className="h-3 w-3 text-chart-4" />
             ) : (
-              <Copy className="h-3 w-3" />
+              <Copy className="h-3 w-3 text-muted-foreground" />
             )}
             {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"
             onClick={() => triggerTextDownload(filename, content, mimeType)}
-            className="inline-flex items-center gap-1.5 rounded-[4px] border border-accent/40 bg-accent/15 px-2.5 py-1 font-mono text-[11px] font-medium text-accent transition-colors hover:bg-accent/25"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-1 font-mono text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
           >
             <Download className="h-3 w-3" />
             Export
           </button>
         </div>
       </div>
-      <div className="max-h-[420px] overflow-auto py-3 font-mono text-[11.5px] leading-relaxed">
+      <div className="max-h-[420px] overflow-auto bg-[oklch(0.14_0.015_275)] py-3 font-mono text-[11.5px] leading-relaxed text-[oklch(0.92_0.01_280)]">
         <table className="w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
               <tr key={idx} className="hover:bg-white/[0.03]">
-                <td className="w-10 select-none border-r border-[#1E222D] pr-3 text-right text-[10px] text-[#5B6475] tabular-nums">
+                <td className="w-10 select-none border-r border-white/[0.07] pr-3 text-right text-[10px] text-white/35 tabular-nums">
                   {idx + 1}
                 </td>
-                <td className="whitespace-pre pl-3.5 pr-4 text-[#DCE2EC]">{line || " "}</td>
+                <td className="whitespace-pre pl-3.5 pr-4">{line || " "}</td>
               </tr>
             ))}
           </tbody>

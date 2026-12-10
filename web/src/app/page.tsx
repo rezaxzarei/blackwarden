@@ -12,7 +12,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowUpRight, Cpu, Radio, Server, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Cpu,
+  Download,
+  Server,
+  Sparkles,
+} from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
 import { BladeInspectorDrawer } from "@/components/blade-drawer";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -23,8 +30,8 @@ import type { AssetDomain, ServerSummary, VendorType } from "@/lib/types";
 
 function inferBladeHeight(server: ServerSummary): string {
   const model = (server.server_model ?? "").toLowerCase();
-  if (model.includes("421") || model.includes("gpu")) return "4U";
-  if (model.includes("380") || model.includes("r750")) return "2U";
+  if (model.includes("421") || model.includes("gpu") || model.includes("dgx")) return "4U";
+  if (model.includes("380") || model.includes("r750") || model.includes("storage")) return "2U";
   return "1U";
 }
 
@@ -81,29 +88,29 @@ export default function ExecutiveOverviewPage() {
     const scale = (n: number, weight: number) => Math.min(100, n * weight);
     return [
       {
-        label: "Ring -3 Pivots & RoT",
+        label: "Ring -3 Pivots & Silicon RoT",
         score: scale(countByPrefix(["BMC-HW-", "BMC-REM-"]), 28),
-        color: "bg-led-critical",
+        color: "bg-destructive",
       },
       {
-        label: "Network & IPMI Exposure",
-        score: scale(countByPrefix(["BMC-IPMI-", "BMC-NET-"]), 32),
-        color: "bg-led-high",
+        label: "Network, IPMI & Storage Exposure",
+        score: scale(countByPrefix(["BMC-IPMI-", "BMC-NET-", "NET-", "STO-"]), 30),
+        color: "bg-primary",
       },
       {
-        label: "Auth & Directory Binding",
-        score: scale(countByPrefix(["BMC-AUTH-", "BMC-DIR-"]), 36),
-        color: "bg-accent",
+        label: "Auth, MFA & Directory Binding",
+        score: scale(countByPrefix(["BMC-AUTH-", "BMC-DIR-", "SEC-"]), 32),
+        color: "bg-chart-3",
       },
       {
-        label: "TLS & Cryptography",
-        score: scale(countByPrefix(["BMC-TLS-", "BMC-SSH-"]), 34),
-        color: "bg-accent",
+        label: "TLS & Cryptographic Posture",
+        score: scale(countByPrefix(["BMC-TLS-", "BMC-SSH-"]), 32),
+        color: "bg-chart-2",
       },
       {
-        label: "Firmware Lifecycle / EOL",
+        label: "Firmware Lifecycle & Known CVEs",
         score: scale(countByPrefix(["BMC-FW-", "BMC-CVE-"]), 30),
-        color: "bg-led-high",
+        color: "bg-chart-5",
       },
     ];
   }, [findings]);
@@ -126,504 +133,173 @@ export default function ExecutiveOverviewPage() {
     return Object.entries(counts).map(([severity, count]) => ({ severity, count }));
   }, [findings]);
 
-  const criticalFindings = findings.filter((f) => f.severity === "critical").slice(0, 5);
+  const criticalFindings = findings.filter((f) => f.severity === "critical").slice(0, 6);
   const flaggedOutliers = outliers.filter((o) => o.is_outlier);
   const postureScore = overview?.security_posture_score ?? 100;
+  const onlineCollectors = collectors.filter((c) => c.is_active).length;
 
   return (
-    <div className="space-y-5">
-      {/* Page Title Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-            RING -3 OUT-OF-BAND COMMAND
-          </div>
-          <h1 className="mt-1 text-xl font-bold tracking-[-0.025em] text-foreground">
-            Bare-Metal Fleet Posture
-          </h1>
+    <div className="flex flex-col gap-6">
+      {/* Page Title Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Overview</h1>
+          <p className="text-sm text-muted-foreground">
+            Read-only security posture across Compute BMCs, Storage &amp; SAN, Network Fabric, and
+            Firewalls.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
-          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface px-2.5 py-1 text-muted">
-            <Radio className="h-3.5 w-3.5 text-led-ok" />
-            {collectors.filter((c) => c.is_active).length} OOB Collector(s) Online
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-critical/35 bg-led-critical/10 px-2.5 py-1 font-semibold text-led-critical">
-            <LedDot tone="critical" pulse={(overview?.critical_findings ?? 0) > 0} />
-            {overview?.critical_findings ?? 0} Critical Faults
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-ml/35 bg-led-ml/10 px-2.5 py-1 font-semibold text-led-ml">
-            <LedDot tone="ml" />
-            {flaggedOutliers.length} ML Outliers
-          </span>
-        </div>
+        <Link
+          href="/reports"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-card/75 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted/60"
+        >
+          <Download className="h-4 w-4 text-muted-foreground" />
+          Export report
+        </Link>
       </div>
 
-      {/* HERO: Interactive Bare-Metal Rack Elevation + 5-Axis Posture Instrument */}
-      <div className="grid gap-4 xl:grid-cols-12">
-        <Card className="overflow-hidden xl:col-span-7">
+      {/* Attention Alert Strip (shown only when real critical findings or outliers exist) */}
+      {((overview?.critical_findings ?? 0) > 0 || flaggedOutliers.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/10 px-5 py-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center gap-3 text-sm">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-primary" />
+            <span className="text-foreground">
+              <strong className="font-semibold">Attention required:</strong>{" "}
+              {overview?.critical_findings ?? 0} verified critical finding(s) and{" "}
+              {flaggedOutliers.length} statistical triage signal(s) detected across managed
+              infrastructure.
+            </span>
+          </div>
+          <Link
+            href="/findings"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            View findings &rarr;
+          </Link>
+        </div>
+      )}
+
+      {/* Flowstep 4-Column Divided KPI Strip */}
+      <div className="grid grid-cols-2 divide-y divide-border/50 rounded-2xl border border-border/50 bg-card/70 shadow-sm backdrop-blur-xl lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <KpiSegment
+          label="Managed assets"
+          value={String(overview?.total_servers ?? servers.length)}
+          sub={`${enclaves.length} active enclave(s)`}
+        />
+        <KpiSegment
+          label="Open findings"
+          value={String(findings.length)}
+          sub={`${overview?.critical_findings ?? 0} critical · ${overview?.high_findings ?? 0} high`}
+          highlight={(overview?.critical_findings ?? 0) > 0}
+        />
+        <KpiSegment
+          label="Collectors online"
+          value={String(onlineCollectors)}
+          sub={`${collectors.length} registered edge agent(s)`}
+        />
+        <KpiSegment
+          label="Posture score"
+          value={`${Math.round(postureScore)} / 100`}
+          sub={`${overview?.kev_findings ?? 0} CISA KEV advisories`}
+        />
+      </div>
+
+      {/* Flowstep 5-Column Split: Security Posture (3) + Statistical Triage Signals (2) */}
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
           <CardHeader
-            eyebrow="PHYSICAL RACK ELEVATION · CLICK ANY BLADE TO INSPECT"
-            title={`Isolated OOB Enclaves (${enclaves.length} enclaves · ${servers.length} controllers)`}
+            title="Security posture"
+            subtitle="Deterministic weighted score strictly separated from ML outliers"
             action={
               <Link
-                href="/inventory"
-                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-accent hover:underline"
+                href="/matrix"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                Full Inventory <ArrowUpRight className="h-3 w-3" />
+                20-Vendor Matrix <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             }
           />
-          <div className="flex flex-wrap gap-1.5 border-b border-border bg-surface-elevated/30 px-4 py-2">
-            {(
-              [
-                ["all", "All Hardware"],
-                ["compute_bmc", "Compute / Ring -3"],
-                ["storage_san", "Storage & SAN"],
-                ["network_fabric", "Network Fabric"],
-                ["security_adc", "Firewalls & ADCs"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setDomainFilter(id)}
-                className={`rounded-[3px] border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
-                  domainFilter === id
-                    ? "border-accent bg-accent/15 text-accent"
-                    : "border-border bg-surface text-muted hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="rack-grid-bg space-y-4 p-4">
-            {enclaves.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-border-strong bg-surface/90 px-6 py-12 text-center">
-                <Server className="h-8 w-8 text-accent/70" />
-                <h3 className="mt-3 font-mono text-sm font-semibold text-foreground">
-                  No Physical Devices Registered
-                </h3>
-                <p className="mt-1.5 max-w-md text-xs text-muted">
-                  Provision an Edge Collector or import a signed air-gapped snapshot bundle from
-                  Fleet Inventory to harden Compute BMCs, Storage Arrays, Core Switches, and
-                  Firewalls across all 20 supported vendors.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <Link
-                    href="/inventory"
-                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-accent px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-[0.06em] text-black hover:opacity-90"
-                  >
-                    Open Fleet Inventory <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                  <Link
-                    href="/matrix"
-                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated px-3.5 py-2 font-mono text-xs font-semibold text-foreground hover:border-border-strong"
-                  >
-                    View 20-Vendor Matrix
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              enclaves.map(([enclaveName, blades]) => {
-                return (
-                  <div
-                    key={enclaveName}
-                    className="overflow-hidden rounded-[5px] border border-border-strong/70 bg-surface/95"
-                  >
-                    <div className="flex items-center justify-between border-b border-border bg-surface-elevated/80 px-3 py-1.5 font-mono text-[10px]">
-                      <div className="flex items-center gap-2">
-                        <LedDot tone="ok" />
-                        <span className="font-semibold uppercase tracking-[0.12em] text-foreground">
-                          {enclaveName}
-                        </span>
-                      </div>
-                      <span className="text-muted tabular-nums">{blades.length} blade(s)</span>
-                    </div>
-
-                    <div className="divide-y divide-border/80">
-                      {blades.map((blade) => {
-                        const risk = blade.latest_risk_score ?? 0;
-                        const hl = blade.posture_highlights;
-                        const isCritical = risk >= 65 || Boolean(hl?.ipmi_cipher_zero);
-                        const isWarn = risk >= 35 && !isCritical;
-                        return (
-                          <button
-                            key={blade.id}
-                            type="button"
-                            onClick={() => setSelectedBlade(blade)}
-                            className="group flex w-full flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-elevated/80"
-                          >
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <LedDot
-                                tone={isCritical ? "critical" : isWarn ? "accent" : "ok"}
-                                pulse={isCritical}
-                              />
-                              <span className="w-7 shrink-0 rounded-[3px] border border-border bg-canvas py-0.5 text-center font-mono text-[10px] font-semibold text-muted">
-                                {inferBladeHeight(blade)}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="truncate font-mono text-xs font-semibold text-foreground group-hover:text-accent">
-                                    {blade.hostname ?? blade.management_address}
-                                  </span>
-                                  <span className="hidden font-mono text-[10px] text-muted tabular-nums sm:inline">
-                                    {blade.management_address}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 font-mono text-[10px] text-muted">
-                                  {DOMAIN_LABELS[blade.asset_domain ?? "compute_bmc"]} ·{" "}
-                                  {VENDOR_LABELS[blade.vendor]} {blade.hardware_generation} · FW{" "}
-                                  {blade.firmware_version}
-                                  {blade.firmware_eol && (
-                                    <span className="ml-1.5 text-led-critical">[EOL]</span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-3">
-                              {hl && (
-                                <div className="hidden items-center gap-1.5 font-mono text-[9.5px] md:flex">
-                                  <HardwareChip
-                                    label="C0"
-                                    bad={hl.ipmi_cipher_zero}
-                                    title="IPMI Cipher Suite 0"
-                                  />
-                                  <HardwareChip
-                                    label="KCS"
-                                    bad={hl.kcs_policy === "unrestricted_open"}
-                                    title="Host-to-BMC KCS Interface"
-                                  />
-                                  <HardwareChip
-                                    label="RoT"
-                                    bad={hl.silicon_rot_enabled === false}
-                                    ok={hl.silicon_rot_enabled === true}
-                                    title="Hardware Root of Trust"
-                                  />
-                                  <HardwareChip
-                                    label="TLS"
-                                    bad={hl.cert_self_signed || (hl.cert_days_remaining ?? 99) < 0}
-                                    ok={!hl.cert_self_signed}
-                                    title="TLS PKI Certificate"
-                                  />
-                                </div>
-                              )}
-                              <div className="flex w-20 items-center justify-end gap-2">
-                                <div className="h-1.5 w-10 overflow-hidden rounded-full bg-border">
-                                  <div
-                                    className={
-                                      isCritical
-                                        ? "h-full bg-led-critical"
-                                        : isWarn
-                                          ? "h-full bg-accent"
-                                          : "h-full bg-led-ok"
-                                    }
-                                    style={{ width: `${Math.min(100, risk)}%` }}
-                                  />
-                                </div>
-                                <span
-                                  className={`w-8 text-right font-mono text-xs font-bold tabular-nums ${
-                                    isCritical
-                                      ? "text-led-critical"
-                                      : isWarn
-                                        ? "text-accent"
-                                        : "text-led-ok"
-                                  }`}
-                                >
-                                  {risk.toFixed(0)}
-                                </span>
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </Card>
-
-        {/* Right Hero: Deterministic Posture Instrument */}
-        <Card className="flex flex-col justify-between xl:col-span-5">
-          <CardHeader
-            eyebrow="DETERMINISTIC SCORING ENGINE"
-            title="Fleet Security Posture Instrument"
-            subtitle="Transparent weighted score strictly separated from ML outliers"
-          />
-          <CardBody className="flex flex-1 flex-col justify-between space-y-5">
-            <div className="flex items-center justify-between gap-4 rounded-chassis border border-border bg-surface-elevated/40 p-4">
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                  COMPOSITE POSTURE SCORE
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
-                  <span className="text-4xl font-bold tracking-tight text-foreground">
+          <CardBody className="space-y-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2 font-mono tabular-nums">
+                  <span className="text-4xl font-semibold tracking-tight text-foreground">
                     {postureScore.toFixed(1)}
                   </span>
-                  <span className="text-sm text-muted">/ 100</span>
+                  <span className="text-sm text-muted-foreground">/ 100</span>
                 </div>
-                <div className="mt-1.5 font-mono text-[11px] text-muted">
-                  {overview?.high_risk_devices ?? 0} of {overview?.total_servers ?? 0} controllers
-                  above risk threshold (&ge; 50)
-                </div>
+                <span className="text-xs text-muted-foreground">
+                  {overview?.high_risk_devices ?? 0} of {overview?.total_servers ?? 0} assets above
+                  risk threshold (&ge; 50)
+                </span>
               </div>
-
-              <svg viewBox="0 0 88 88" className="h-20 w-20 shrink-0" aria-hidden="true">
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
-                  stroke="rgb(var(--border))"
-                  strokeWidth="7"
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, postureScore))}%` }}
                 />
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
-                  stroke="rgb(var(--accent))"
-                  strokeWidth="7"
-                  strokeLinecap="butt"
-                  strokeDasharray={`${(postureScore / 100) * 226.2} 226.2`}
-                  transform="rotate(-90 44 44)"
-                />
-                <text
-                  x="44"
-                  y="48"
-                  textAnchor="middle"
-                  className="fill-foreground font-mono text-[13px] font-bold"
-                >
-                  {Math.round(postureScore)}%
-                </text>
-              </svg>
+              </div>
             </div>
 
-            {/* 5-Axis Risk Telemetry */}
-            <div className="space-y-3">
-              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                5-Axis Attack Surface Breakdown
+            {/* 5-Axis Attack Surface Breakdown */}
+            <div className="space-y-3 border-t border-border/50 pt-5">
+              <div className="text-xs font-medium text-muted-foreground">
+                Attack surface breakdown
               </div>
               {riskAxes.map((axis) => (
-                <div key={axis.label} className="space-y-1">
+                <div key={axis.label} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-foreground/90">{axis.label}</span>
-                    <span className="font-mono text-[11px] font-semibold text-muted tabular-nums">
+                    <span className="font-mono text-muted-foreground tabular-nums">
                       {axis.score} / 100
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-border">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      className={`h-full ${axis.color} transition-all duration-200`}
+                      className={`h-full rounded-full ${axis.color} transition-all duration-200`}
                       style={{ width: `${axis.score}%` }}
                     />
                   </div>
                 </div>
               ))}
             </div>
-
-            <div className="grid grid-cols-3 divide-x divide-border rounded-chassis border border-border bg-surface-elevated/30 py-2.5 text-center font-mono tabular-nums">
-              <div>
-                <div className="text-base font-bold text-led-critical">
-                  {overview?.critical_findings ?? 0}
-                </div>
-                <div className="text-[9.5px] uppercase tracking-[0.1em] text-muted">Critical</div>
-              </div>
-              <div>
-                <div className="text-base font-bold text-led-high">
-                  {overview?.high_findings ?? 0}
-                </div>
-                <div className="text-[9.5px] uppercase tracking-[0.1em] text-muted">High</div>
-              </div>
-              <div>
-                <div className="text-base font-bold text-accent">
-                  {overview?.kev_findings ?? 0}
-                </div>
-                <div className="text-[9.5px] uppercase tracking-[0.1em] text-muted">CISA KEV</div>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Telemetry Charts Row */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
-          <CardHeader
-            eyebrow="SEVERITY DISTRIBUTION"
-            title="Active Deterministic Findings by Severity"
-            subtitle="Live breakdown across all ingested BMC snapshots"
-          />
-          <CardBody className="h-60">
-            {findings.length === 0 ? (
-              <div className="flex h-full items-center justify-center font-mono text-xs text-muted">
-                No findings ingested yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={severityChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="2 4" stroke="rgba(135,144,162,0.18)" />
-                  <XAxis
-                    dataKey="severity"
-                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
-                    stroke="#8790A2"
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
-                    stroke="#8790A2"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#101216",
-                      borderColor: "#222631",
-                      borderRadius: 6,
-                      fontSize: 11,
-                      fontFamily: "var(--font-jetbrains-mono)",
-                    }}
-                  />
-                  <Bar dataKey="count" name="Findings" fill="#E5A93B" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-6">
+        <Card className="flex flex-col lg:col-span-2">
           <CardHeader
-            eyebrow="HARDWARE MIX"
-            title="Controller Vendor Distribution"
-            subtitle="Normalized DMTF Redfish & OEM profiles"
+            title="Triage signals"
+            subtitle="Unsupervised peer-group divergence (non-confirmed)"
+            action={<SignalTypeBadge kind="statistical_ml" />}
           />
-          <CardBody className="h-60">
-            {vendorChartData.length === 0 ? (
-              <div className="flex h-full items-center justify-center font-mono text-xs text-muted">
-                No controllers registered yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={vendorChartData} layout="vertical" margin={{ left: 10, right: 12 }}>
-                  <CartesianGrid strokeDasharray="2 4" stroke="rgba(135,144,162,0.18)" />
-                  <XAxis
-                    type="number"
-                    allowDecimals={false}
-                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
-                    stroke="#8790A2"
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="vendor"
-                    width={106}
-                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
-                    stroke="#8790A2"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#101216",
-                      borderColor: "#222631",
-                      borderRadius: 6,
-                      fontSize: 11,
-                      fontFamily: "var(--font-jetbrains-mono)",
-                    }}
-                  />
-                  <Bar dataKey="count" name="Controllers" fill="#E5A93B" radius={[0, 3, 3, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Deterministic Findings vs. Statistical ML Outliers */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            eyebrow="DETERMINISTIC ENGINE"
-            title="Priority Critical Findings"
-            action={
-              <Link href="/findings" className="font-mono text-[11px] text-accent hover:underline">
-                Open Inspector &rarr;
-              </Link>
-            }
-          />
-          <div className="divide-y divide-border">
-            {criticalFindings.length === 0 ? (
-              <div className="px-4 py-8 text-center font-mono text-xs text-muted">
-                No critical findings currently open.
-              </div>
-            ) : (
-              criticalFindings.map((finding) => {
-                const targetSrv = servers.find((s) => s.id === finding.affected_device_id);
-                return (
-                  <div
-                    key={finding.finding_id}
-                    className="flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-elevated/40"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <SeverityBadge severity={finding.severity} />
-                        <span className="font-mono text-[11px] font-semibold text-muted">
-                          {finding.rule_id}
-                        </span>
-                        <SignalTypeBadge kind="deterministic" />
-                      </div>
-                      <div className="mt-1 text-xs font-semibold text-foreground">
-                        {finding.title}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
-                        Target: {finding.affected_address}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => targetSrv && setSelectedBlade(targetSrv)}
-                      className="shrink-0 rounded-[4px] border border-border bg-surface-elevated/60 px-2.5 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-accent/50 hover:text-accent"
-                    >
-                      Inspect
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            eyebrow="UNSUPERVISED ANALYTICS · NON-CONFIRMED SIGNALS"
-            title="Explainable ML Outliers"
-            action={
-              <Link href="/anomalies" className="font-mono text-[11px] text-led-ml hover:underline">
-                Triage Queue &rarr;
-              </Link>
-            }
-          />
-          <div className="divide-y divide-border">
+          <div className="flex-1 divide-y divide-border/50">
             {flaggedOutliers.length === 0 ? (
-              <div className="px-4 py-8 text-center font-mono text-xs text-muted">
-                No statistical peer-group outliers flagged.
+              <div className="flex h-full flex-col items-center justify-center px-6 py-12 text-center">
+                <Sparkles className="h-6 w-6 text-chart-2/70" />
+                <p className="mt-3 text-sm font-medium text-foreground">
+                  No statistical outliers flagged
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Peer-group Isolation Forest and LOF signals appear here when a device deviates
+                  from its hardware cohort.
+                </p>
               </div>
             ) : (
-              flaggedOutliers.map((report) => (
-                <div key={report.report_id} className="space-y-2 px-4 py-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <SignalTypeBadge kind="statistical_ml" />
-                    <span className="font-mono text-xs font-bold text-led-ml tabular-nums">
-                      {(report.anomaly_score * 100).toFixed(0)}% Divergence
+              flaggedOutliers.slice(0, 4).map((report) => (
+                <div key={report.report_id} className="space-y-2 px-5 py-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
+                      <Cpu className="h-3.5 w-3.5 text-chart-2" />
+                      <span className="truncate">{report.device_label ?? report.device_id}</span>
+                    </div>
+                    <span className="font-mono text-xs font-semibold text-chart-2 tabular-nums">
+                      {(report.anomaly_score * 100).toFixed(0)}%
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
-                    <Cpu className="h-3.5 w-3.5 text-led-ml" />
-                    <span>{report.device_label ?? report.device_id}</span>
-                  </div>
-                  <ul className="space-y-1 text-xs text-muted">
+                  <ul className="space-y-1 text-xs text-muted-foreground">
                     {report.feature_attributions.slice(0, 2).map((attr) => (
-                      <li key={attr.feature_name} className="flex items-start gap-1.5">
-                        <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-led-ml" />
-                        <span>{attr.explanation}</span>
+                      <li key={attr.feature_name} className="leading-relaxed">
+                        &bull; {attr.explanation}
                       </li>
                     ))}
                   </ul>
@@ -631,14 +307,381 @@ export default function ExecutiveOverviewPage() {
               ))
             )}
           </div>
+          <div className="border-t border-border/50 px-5 py-3">
+            <Link
+              href="/anomalies"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Open drift &amp; triage queue &rarr;
+            </Link>
+          </div>
         </Card>
       </div>
+
+      {/* Multi-Domain Physical Rack Elevation */}
+      <Card className="overflow-hidden">
+        <CardHeader
+          title={`Infrastructure Enclaves (${enclaves.length} enclave${enclaves.length === 1 ? "" : "s"} · ${servers.length} asset${servers.length === 1 ? "" : "s"})`}
+          subtitle="Click any hardware asset to open the live telemetry drawer"
+          action={
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/60 p-1">
+              {(
+                [
+                  ["all", "All"],
+                  ["compute_bmc", "Compute"],
+                  ["storage_san", "Storage & SAN"],
+                  ["network_fabric", "Network"],
+                  ["security_adc", "Firewalls & ADCs"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setDomainFilter(id)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                    domainFilter === id
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+        />
+
+        <div className="rack-grid-bg space-y-4 p-5">
+          {enclaves.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/85 px-6 py-14 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Server className="h-6 w-6" />
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-foreground">
+                No physical assets registered yet
+              </h3>
+              <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+                Register an Edge Collector or import a signed air-gapped snapshot bundle to begin
+                read-only posture assessment across all 20 supported enterprise hardware vendors.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/inventory"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                >
+                  Open Assets <ArrowUpRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/matrix"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-background/70 px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
+                >
+                  Explore 20-Vendor Matrix
+                </Link>
+              </div>
+            </div>
+          ) : (
+            enclaves.map(([enclaveName, blades]) => (
+              <div
+                key={enclaveName}
+                className="overflow-hidden rounded-2xl border border-border/60 bg-card/90 shadow-xs"
+              >
+                <div className="flex items-center justify-between border-b border-border/50 bg-muted/40 px-4 py-2.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <LedDot tone="ok" />
+                    <span className="font-mono font-semibold uppercase tracking-wider text-foreground">
+                      {enclaveName}
+                    </span>
+                  </div>
+                  <span className="font-mono text-muted-foreground tabular-nums">
+                    {blades.length} asset(s)
+                  </span>
+                </div>
+
+                <div className="divide-y divide-border/50">
+                  {blades.map((blade) => {
+                    const risk = blade.latest_risk_score ?? 0;
+                    const hl = blade.posture_highlights;
+                    const isCritical = risk >= 65 || Boolean(hl?.ipmi_cipher_zero);
+                    const isWarn = risk >= 35 && !isCritical;
+                    return (
+                      <button
+                        key={blade.id}
+                        type="button"
+                        onClick={() => setSelectedBlade(blade)}
+                        className="group flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <LedDot
+                            tone={isCritical ? "critical" : isWarn ? "high" : "ok"}
+                            pulse={isCritical}
+                          />
+                          <span className="w-8 shrink-0 rounded-lg border border-border/60 bg-muted/60 py-0.5 text-center font-mono text-[10px] font-semibold text-muted-foreground">
+                            {inferBladeHeight(blade)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-mono text-sm font-medium text-foreground group-hover:text-primary">
+                                {blade.hostname ?? blade.management_address}
+                              </span>
+                              <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">
+                                {blade.management_address}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              {DOMAIN_LABELS[blade.asset_domain ?? "compute_bmc"]} ·{" "}
+                              {VENDOR_LABELS[blade.vendor]} {blade.hardware_generation} · FW{" "}
+                              <span className="font-mono">{blade.firmware_version}</span>
+                              {blade.firmware_eol && (
+                                <span className="ml-1.5 font-mono font-semibold text-destructive">
+                                  [EOL]
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                          {hl && (
+                            <div className="hidden items-center gap-1.5 font-mono text-[10px] md:flex">
+                              <HardwareChip
+                                label="C0"
+                                bad={hl.ipmi_cipher_zero}
+                                title="IPMI Cipher Suite 0"
+                              />
+                              <HardwareChip
+                                label="KCS"
+                                bad={hl.kcs_policy === "unrestricted_open"}
+                                title="Host-to-BMC KCS"
+                              />
+                              <HardwareChip
+                                label="RoT"
+                                bad={hl.silicon_rot_enabled === false}
+                                ok={hl.silicon_rot_enabled === true}
+                                title="Hardware Root of Trust"
+                              />
+                              <HardwareChip
+                                label="TLS"
+                                bad={hl.cert_self_signed || (hl.cert_days_remaining ?? 99) < 0}
+                                ok={!hl.cert_self_signed}
+                                title="TLS PKI Certificate"
+                              />
+                            </div>
+                          )}
+                          <div className="flex w-24 items-center justify-end gap-2.5">
+                            <div className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className={
+                                  isCritical
+                                    ? "h-full rounded-full bg-destructive"
+                                    : isWarn
+                                      ? "h-full rounded-full bg-chart-3"
+                                      : "h-full rounded-full bg-chart-4"
+                                }
+                                style={{ width: `${Math.min(100, risk)}%` }}
+                              />
+                            </div>
+                            <span
+                              className={`w-8 text-right font-mono text-xs font-semibold tabular-nums ${
+                                isCritical
+                                  ? "text-destructive"
+                                  : isWarn
+                                    ? "text-chart-3"
+                                    : "text-chart-4"
+                              }`}
+                            >
+                              {risk.toFixed(0)}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+
+      {/* Telemetry Charts Row */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            title="Findings by severity"
+            subtitle="Deterministic policy evaluations across ingested snapshots"
+          />
+          <CardBody className="h-60">
+            {findings.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                No deterministic findings ingested yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={severityChartData}
+                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.5 0.01 275 / 15%)" />
+                  <XAxis
+                    dataKey="severity"
+                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+                    stroke="oklch(0.68 0.015 280)"
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+                    stroke="oklch(0.68 0.015 280)"
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "oklch(0.205 0.018 275)",
+                      borderColor: "oklch(0.35 0.018 275)",
+                      borderRadius: 12,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name="Findings"
+                    fill="oklch(0.72 0.13 8)"
+                    radius={[6, 6, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Hardware vendor mix"
+            subtitle="Normalized DMTF Redfish, REST, NETCONF & IPMI profiles"
+          />
+          <CardBody className="h-60">
+            {vendorChartData.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                No hardware assets registered yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={vendorChartData} layout="vertical" margin={{ left: 10, right: 12 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.5 0.01 275 / 15%)" />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+                    stroke="oklch(0.68 0.015 280)"
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="vendor"
+                    width={110}
+                    tick={{ fontSize: 11, fontFamily: "var(--font-jetbrains-mono)" }}
+                    stroke="oklch(0.68 0.015 280)"
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "oklch(0.205 0.018 275)",
+                      borderColor: "oklch(0.35 0.018 275)",
+                      borderRadius: 12,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name="Assets"
+                    fill="oklch(0.73 0.13 245)"
+                    radius={[0, 6, 6, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Priority Critical Findings */}
+      <Card>
+        <CardHeader
+          title="Priority critical findings"
+          subtitle="Verified exposures requiring immediate review or Remediation-as-Code export"
+          action={
+            <Link href="/findings" className="text-xs font-medium text-primary hover:underline">
+              Open findings inspector &rarr;
+            </Link>
+          }
+        />
+        <div className="divide-y divide-border/50">
+          {criticalFindings.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-muted-foreground">
+              No critical findings currently open.
+            </div>
+          ) : (
+            criticalFindings.map((finding) => {
+              const targetSrv = servers.find((s) => s.id === finding.affected_device_id);
+              return (
+                <div
+                  key={finding.finding_id}
+                  className="flex flex-wrap items-center justify-between gap-4 bg-destructive/5 px-5 py-4 transition-colors hover:bg-destructive/10"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SeverityBadge severity={finding.severity} />
+                      <span className="font-mono text-xs font-semibold text-muted-foreground">
+                        {finding.rule_id}
+                      </span>
+                      <SignalTypeBadge kind="deterministic" />
+                    </div>
+                    <div className="text-sm font-medium text-foreground">{finding.title}</div>
+                    <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                      Asset: {finding.affected_address}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => targetSrv && setSelectedBlade(targetSrv)}
+                    className="shrink-0 rounded-xl border border-border/60 bg-background/70 px-3.5 py-2 text-xs font-medium text-foreground shadow-xs transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    Inspect asset
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Card>
 
       <BladeInspectorDrawer
         server={selectedBlade}
         findings={findings}
         onClose={() => setSelectedBlade(null)}
       />
+    </div>
+  );
+}
+
+function KpiSegment({
+  label,
+  value,
+  sub,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1 px-5 py-4">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span
+        className={`font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+          highlight ? "text-primary" : "text-foreground"
+        }`}
+      >
+        {value}
+      </span>
+      <span className="text-xs text-muted-foreground">{sub}</span>
     </div>
   );
 }
@@ -657,12 +700,12 @@ function HardwareChip({
   return (
     <span
       title={title}
-      className={`rounded-[3px] border px-1.5 py-0.5 font-semibold ${
+      className={`rounded-md border px-1.5 py-0.5 font-semibold ${
         bad
-          ? "border-led-critical/45 bg-led-critical/15 text-led-critical"
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
           : ok
-            ? "border-led-ok/35 bg-led-ok/10 text-led-ok"
-            : "border-border bg-surface-elevated text-muted"
+            ? "border-chart-4/35 bg-chart-4/10 text-chart-4"
+            : "border-border/60 bg-muted/60 text-muted-foreground"
       }`}
     >
       {label}

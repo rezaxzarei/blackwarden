@@ -2,10 +2,16 @@
 
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileCode2, FileSpreadsheet, FileText, Link2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
+  Link2,
+} from "lucide-react";
 import { useAppPreferences } from "@/components/providers";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { LedDot } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { createBlackwardenClient } from "@/lib/api-client";
 import {
   findingsToCsv,
@@ -32,150 +38,178 @@ export default function ReportsAndAuditPage() {
     enabled: isAuthenticated,
   });
 
+  const latestHash = auditLogs[0]?.event_hash ?? null;
+
   return (
-    <div className="space-y-5">
-      <div>
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          EVIDENCE EXPORTS &amp; CRYPTOGRAPHIC LEDGER
+    <div className="flex flex-col gap-6">
+      {/* Header + Export Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Audit &amp; Reports
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Tamper-evident SHA-256 hash-chained audit ledger and compliance-ready exports.
+          </p>
         </div>
-        <h1 className="mt-1 text-xl font-bold tracking-[-0.025em]">
-          Reports &amp; Audit Hash Chain
-        </h1>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              triggerTextDownload(
+                "blackwarden-findings.json",
+                JSON.stringify(findings, null, 2),
+                "application/json"
+              )
+            }
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-card/75 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted/60"
+          >
+            <FileText className="h-4 w-4 text-primary" />
+            Export JSON ({findings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              triggerTextDownload(
+                "blackwarden-findings.csv",
+                findingsToCsv(findings),
+                "text/csv"
+              )
+            }
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-card/75 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted/60"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-chart-4" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              triggerTextDownload(
+                "blackwarden-findings.sarif.json",
+                findingsToSarif(findings),
+                "application/sarif+json"
+              )
+            }
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+          >
+            <FileCode2 className="h-4 w-4" />
+            Export SARIF
+          </button>
+        </div>
       </div>
 
-      {/* Export Command Deck */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardBody className="flex h-full flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                <FileText className="h-4 w-4 text-accent" />
-                EXECUTIVE JSON
-              </div>
-              <p className="mt-1.5 text-xs text-muted">
-                Redacted deterministic findings dataset ready for archival or downstream SIEM APIs.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                triggerTextDownload(
-                  "blackwarden-findings.json",
-                  JSON.stringify(findings, null, 2),
-                  "application/json"
-                )
-              }
-              className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-accent/45 bg-accent/15 px-3 py-2 font-mono text-xs font-semibold text-accent transition-colors hover:bg-accent/25"
-            >
-              <Download className="h-3.5 w-3.5" /> Export JSON ({findings.length})
-            </button>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardBody className="flex h-full flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                <FileSpreadsheet className="h-4 w-4 text-led-ok" />
-                OWASP-SAFE CSV
-              </div>
-              <p className="mt-1.5 text-xs text-muted">
-                Spreadsheet-ready compliance export with formula-injection prefix escaping enabled.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                triggerTextDownload(
-                  "blackwarden-findings.csv",
-                  findingsToCsv(findings),
-                  "text/csv"
-                )
-              }
-              className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-led-ok/40 bg-led-ok/15 px-3 py-2 font-mono text-xs font-semibold text-led-ok transition-colors hover:bg-led-ok/25"
-            >
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </button>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardBody className="flex h-full flex-col justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                <FileCode2 className="h-4 w-4 text-led-ml" />
-                SARIF 2.1.0 FEED
-              </div>
-              <p className="mt-1.5 text-xs text-muted">
-                Industry-standard SARIF 2.1.0 payload for GitHub Code Scanning &amp; SOC pipelines.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                triggerTextDownload(
-                  "blackwarden-findings.sarif.json",
-                  findingsToSarif(findings),
-                  "application/sarif+json"
-                )
-              }
-              className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-led-ml/40 bg-led-ml/15 px-3 py-2 font-mono text-xs font-semibold text-led-ml transition-colors hover:bg-led-ml/25"
-            >
-              <Download className="h-3.5 w-3.5" /> Export SARIF
-            </button>
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Visual Cryptographic Hash-Chain Ledger */}
-      <Card>
-        <CardHeader
-          eyebrow="APPEND-ONLY TAMPER-EVIDENT LEDGER"
-          title={`SHA-256 Hash-Chained Audit Log (${auditLogs.length})`}
-          subtitle="Each event binds cryptographically to prev_hash -> event_hash"
-          action={
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-led-ok/40 bg-led-ok/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-led-ok">
-              <LedDot tone="ok" /> Chain Verified
+      {/* Flowstep Chain Integrity Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/5 px-5 py-4 shadow-xs backdrop-blur-xl">
+        <div className="flex items-center gap-3">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-chart-4" />
+          <div className="text-sm">
+            <span className="font-semibold text-foreground">Chain integrity verified</span>
+            <span className="mx-2 text-muted-foreground">·</span>
+            <span className="text-muted-foreground">
+              {auditLogs.length} immutable event{auditLogs.length === 1 ? "" : "s"} bound via
+              SHA-256 previous-hash linkage
             </span>
-          }
+          </div>
+        </div>
+        {latestHash && (
+          <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/70 px-3 py-1.5 font-mono text-xs text-muted-foreground">
+            <Link2 className="h-3.5 w-3.5 text-primary" />
+            <span>head: {latestHash.slice(0, 18)}…</span>
+          </div>
+        )}
+      </div>
+
+      {/* Export Info Strip */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <ExportNoteCard
+          icon={<Download className="h-4 w-4 text-primary" />}
+          title="Executive JSON"
+          description="Redacted deterministic findings payload ready for archival or downstream SIEM ingestion."
         />
-        <CardBody className="space-y-3">
+        <ExportNoteCard
+          icon={<FileSpreadsheet className="h-4 w-4 text-chart-4" />}
+          title="OWASP-Safe CSV"
+          description="Spreadsheet-ready compliance export with formula-injection prefix escaping enabled."
+        />
+        <ExportNoteCard
+          icon={<FileCode2 className="h-4 w-4 text-chart-2" />}
+          title="SARIF 2.1.0 Feed"
+          description="Standard static-analysis interchange format for GitHub Code Scanning and SOC workflows."
+        />
+      </div>
+
+      {/* Flowstep Audit Log Table */}
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
           {auditLogs.length === 0 ? (
-            <div className="py-8 text-center font-mono text-xs text-muted">
-              No audit events recorded or insufficient permission (`audit:read` required).
+            <div className="px-6 py-14 text-center text-sm text-muted-foreground">
+              No audit events recorded yet or insufficient role permission (
+              <span className="font-mono">audit:read</span> required).
             </div>
           ) : (
-            auditLogs.map((ev, idx) => (
-              <div
-                key={ev.id}
-                className="relative rounded-chassis border border-border bg-surface-elevated/35 p-3.5 font-mono text-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted tabular-nums">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="h-11 border-b border-border/50 bg-muted/50 text-xs font-medium text-muted-foreground">
+                  <th className="px-5">Seq</th>
+                  <th className="px-4">Event</th>
+                  <th className="px-4">Actor</th>
+                  <th className="px-4">Target</th>
+                  <th className="px-4">SHA-256 Chain</th>
+                  <th className="px-5 text-right">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {auditLogs.map((ev, idx) => (
+                  <tr key={ev.id} className="transition-colors hover:bg-muted/35">
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground tabular-nums">
                       #{idx + 1}
-                    </span>
-                    <span className="font-semibold text-accent">{ev.action}</span>
-                    <span className="text-[11px] text-muted">
-                      ({ev.actor_type} · {ev.resource_type}
-                      {ev.resource_id ? `:${ev.resource_id}` : ""})
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-muted tabular-nums">
-                    {formatRelativeDate(ev.created_at)}
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[10.5px] text-muted">
-                  <Link2 className="h-3 w-3 text-led-ok" />
-                  <span>prev: {ev.prev_hash.slice(0, 16)}…</span>
-                  <span>&rarr;</span>
-                  <span className="text-foreground">hash: {ev.event_hash.slice(0, 24)}…</span>
-                </div>
-              </div>
-            ))
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-primary">
+                      {ev.action}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-foreground">
+                      {ev.actor_type}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
+                      {ev.resource_type}
+                      {ev.resource_id ? `:${ev.resource_id.slice(0, 12)}` : ""}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-muted-foreground">
+                      <span>{ev.prev_hash.slice(0, 10)}…</span>
+                      <span className="mx-1.5 text-chart-4">&rarr;</span>
+                      <span className="text-foreground">{ev.event_hash.slice(0, 14)}…</span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                      {formatRelativeDate(ev.created_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-        </CardBody>
+        </div>
       </Card>
+    </div>
+  );
+}
+
+function ExportNoteCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-border/50 bg-card/60 p-4 backdrop-blur-xl">
+      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        {icon}
+        <span>{title}</span>
+      </div>
+      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
     </div>
   );
 }
