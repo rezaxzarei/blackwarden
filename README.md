@@ -58,8 +58,6 @@ Profiles are Git-versioned in `registry/vendors/*.yaml` (46 hardware profiles ac
 | **Core Network Fabric** | **Cisco** IOS-XE/NX-OS, **Arista** EOS, **Juniper** Junos, **Nokia** SR OS / SR Linux, **Extreme** EXOS/VOSS, **Huawei** CloudEngine VRP, **Dell** OS10, **HPE** Aruba AOS-CX, **NVIDIA** Cumulus NVUE | Vendor REST/eAPI, gNMI, NETCONF/YANG, Passive TLS/SSH | Control Plane Policing (CoPP/CPM/`lo0`), Dedicated Mgmt VRF, BGP/OSPF auth, SNMPv3 AuthPriv, gNMI mTLS, MACsec |
 | **Firewalls & Hardware ADCs** | **Fortinet** FortiGate FortiOS, **Palo Alto** PAN-OS, **Check Point** Quantum Gaia, **F5** BIG-IP TMOS/F5OS, **Cisco** Secure Firewall FTD, **Juniper** SRX | Vendor REST/XML API, Passive TLS/SSH | Mgmt interface WAN isolation, Permitted IP / Trusted Host allowlists, F5 Self-IP Port Lockdown & Secure LCD, HA link encryption |
 
-*(Verification status across all profiles is honestly tracked as `documented_unverified` with Mock Hardware Lab CI verification until physical lab sign-off.)*
-
 ---
 
 ## Quick Start (Production Stack via Docker Compose)
