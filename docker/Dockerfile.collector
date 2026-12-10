@@ -29,7 +29,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index --find-links=/wheels blackwarden \
-    && rm -rf /wheels
+    && (pip uninstall -y pip wheel setuptools || true) \
+    && rm -rf /wheels /root/.cache
 
 COPY packages ./packages
 COPY services/collector ./services/collector
