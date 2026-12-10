@@ -39,16 +39,16 @@ jobs:
       - name: Set up Python 3.12
         run: uv python install 3.12
 
-      - name: Install project & security scanners
-        run: |
-          uv sync --python 3.12 --dev
-          uv pip install bandit pip-audit
+      - name: Install project dependencies
+        run: uv sync --python 3.12 --dev
 
       - name: Run Bandit SAST on packages and services
-        run: uv run bandit -r packages services -ll --exclude services/collector/blackwarden_collector/mock_lab
+        run: uv run --with bandit bandit -r packages services -ll --exclude services/collector/blackwarden_collector/mock_lab
 
       - name: Audit Python dependencies (pip-audit)
-        run: uv run pip-audit --strict
+        run: |
+          uv export --no-hashes --no-emit-project -o /tmp/blackwarden-requirements.txt
+          uv run --with pip-audit pip-audit -r /tmp/blackwarden-requirements.txt --no-deps --disable-pip --strict
 
   frontend-dependency-audit:
     name: npm Dependency Vulnerability Audit

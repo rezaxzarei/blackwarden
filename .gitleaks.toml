@@ -1,0 +1,28 @@
+# Blackwarden Gitleaks configuration
+# Extends the default Gitleaks ruleset while allowlisting only synthetic
+# unit-test fixtures that assert PEM/secret redaction behavior.
+
+title = "Blackwarden Secret Scanning Policy"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic unit-test PEM redaction fixtures and redaction regex definitions"
+paths = [
+  '''^tests/phase1/test_posture_schema\.py$''',
+  '''^tests/phase6/test_repo_security_hygiene\.py$''',
+  '''^packages/blackwarden_core/redaction\.py$''',
+  '''^services/collector/blackwarden_collector/mock_lab/''',
+]
+
+[[allowlists]]
+description = "Local-only development default placeholders in docker-compose and .env.example"
+paths = [
+  '''^docker-compose\.yml$''',
+  '''^\.env\.example$''',
+]
+regexes = [
+  '''dev_only_.*''',
+  '''CHANGE_ME.*''',
+]
