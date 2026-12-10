@@ -114,7 +114,6 @@ uv run python -m blackwarden_collector.cli --demo-mock-lab --out /tmp/mock-oob-b
 
 Created and maintained by **Reza Zarei**:
 
-- **GitHub:** [github.com/rezool](https://github.com/rezool)
 - **LinkedIn:** [linkedin.com/in/rezaxzarei](https://www.linkedin.com/in/rezaxzarei)
 - **Telegram:** [@rezaxzarei](https://t.me/rezaxzarei)
 
