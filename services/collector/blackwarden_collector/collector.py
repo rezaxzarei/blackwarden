@@ -14,7 +14,11 @@ from blackwarden_collector.config import (
     TargetSpec,
 )
 from blackwarden_collector.profiles import resolve_oem_profile
-from blackwarden_collector.profiles.storage import resolve_storage_rest_normalizer
+from blackwarden_collector.profiles.network import resolve_network_rest_normalizer
+from blackwarden_collector.profiles.storage import (
+    BaseVendorRestNormalizer,
+    resolve_storage_rest_normalizer,
+)
 from blackwarden_collector.scheduler import SessionSafeScheduler
 from blackwarden_collector.security import TargetAllowlistGuard
 from blackwarden_collector.tls import EnterpriseTlsManager, PassiveTlsInspection
@@ -135,11 +139,11 @@ class EdgeCollector:
                 )
 
         if use_vendor_rest:
-            rest_normalizer = (
-                resolve_storage_rest_normalizer(target.vendor_hint)
-                if target.asset_domain == AssetDomain.STORAGE_SAN
-                else None
-            )
+            rest_normalizer: BaseVendorRestNormalizer | None = None
+            if target.asset_domain == AssetDomain.STORAGE_SAN:
+                rest_normalizer = resolve_storage_rest_normalizer(target.vendor_hint)
+            elif target.asset_domain == AssetDomain.NETWORK_FABRIC:
+                rest_normalizer = resolve_network_rest_normalizer(target.vendor_hint)
             if rest_normalizer is None:
                 raise ValueError(
                     f"No REST normalizer registered for domain={target.asset_domain.value}, "

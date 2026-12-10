@@ -336,8 +336,12 @@ class RemediationAsCodeGenerator:
             VendorType.PURE_STORAGE: "Pure CLI (purearray/pureadmin)",
             VendorType.BROADCOM_BROCADE: "Brocade FOS CLI",
             VendorType.SEAGATE: "CORVAULT CLI / Redfish",
-            VendorType.DELL_INFRA: "Dell PowerStore CLI (pstcli)",
-            VendorType.HPE_INFRA: "HPE Alletra CLI",
+            VendorType.DELL_INFRA: "Dell PowerStore / OS10 CLI",
+            VendorType.HPE_INFRA: "HPE Alletra / Aruba AOS-CX CLI",
+            VendorType.ARISTA: "Arista EOS CLI",
+            VendorType.JUNIPER: "Juniper Junos CLI",
+            VendorType.NOKIA: "Nokia MD-CLI / SR Linux CLI",
+            VendorType.EXTREME_NETWORKS: "Extreme Switch/Fabric Engine CLI",
         }.get(vendor, "redfishtool")
 
         lines = [
@@ -473,6 +477,39 @@ class RemediationAsCodeGenerator:
                 lines.append(
                     'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "set protocols debug disabled"'
                 )
+            elif vendor == VendorType.CISCO and f.rule_id == "NET-001":
+                lines.append(
+                    "# Apply Control Plane Policing (CoPP) policy-map on Cisco IOS-XE / NX-OS:\n"
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure terminal; control-plane; service-policy input COPP-MGMT-HARDENED; end"'
+                )
+            elif vendor == VendorType.ARISTA and f.rule_id == "NET-004":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure; management api gnmi; transport grpc MGMT-GNMI; ssl profile GNMI-MTLS-PROFILE; end"'
+                )
+            elif vendor == VendorType.JUNIPER and f.rule_id == "NET-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure; set interfaces lo0 unit 0 family inet filter input PROTECT-RE; commit check"'
+                )
+            elif vendor == VendorType.JUNIPER and f.rule_id == "BMC-AUTH-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure; set system services ssh root-login deny; commit check"'
+                )
+            elif vendor == VendorType.NOKIA and f.rule_id == "NET-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "enter candidate; set / system control-plane-traffic cpm-filter ipv4-filter default-action drop; commit stay"'
+                )
+            elif vendor == VendorType.NOKIA and f.rule_id == "NET-004":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "enter candidate; set / system grpc-server mgmt tls-profile GRPC-MTLS; commit stay"'
+                )
+            elif vendor == VendorType.EXTREME_NETWORKS and f.rule_id == "NET-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure dos-protect enable"'
+                )
+            elif vendor == VendorType.NVIDIA and f.rule_id == "NET-002":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "nv set vrf mgmt && nv config diff"'
+                )
             else:
                 lines.append(f"# Review & apply via {tool_name}: {f.remediation_recommendation}")
         return "\n".join(lines) + "\n"
@@ -491,6 +528,9 @@ class RemediationAsCodeGenerator:
             VendorType.NETAPP: f"ssh <ADMIN>@{management_address} 'system configuration recovery cluster -backup pre_hardening_backup'",
             VendorType.PURE_STORAGE: f"Review backup_{management_address}.txt and adjust non-locked settings via purearray/pureadmin CLI.",
             VendorType.BROADCOM_BROCADE: f"ssh <ADMIN>@{management_address} 'configdownload -all -p scp'",
+            VendorType.JUNIPER: f"ssh <ADMIN>@{management_address} 'configure; rollback 1; commit'",
+            VendorType.ARISTA: f"ssh <ADMIN>@{management_address} 'configure replace flash:pre_hardening.cfg'",
+            VendorType.NOKIA: f"ssh <ADMIN>@{management_address} 'enter candidate; load factory/checkpoint pre_hardening.json; commit now'",
             VendorType.IBM: f"Restore pre-change Redfish JSON snapshot or revert HMC mode via chhmc on {management_address}.",
         }.get(
             vendor,
