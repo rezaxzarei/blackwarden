@@ -1,12 +1,20 @@
-# Blackwarden
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Blackwarden Logo" width="220" />
+</p>
 
-**Unified Out-of-Band Physical Infrastructure Security, Posture Intelligence & Hardening Platform (20 Enterprise Hardware Vendors)**
+<h1 align="center">Blackwarden</h1>
 
-[![CI](https://github.com/rezool/blackwarden/actions/workflows/ci.yml/badge.svg)](https://github.com/rezool/blackwarden/actions/workflows/ci.yml)
-[![DevSecOps Security](https://github.com/rezool/blackwarden/actions/workflows/security.yml/badge.svg)](https://github.com/rezool/blackwarden/actions/workflows/security.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](pyproject.toml)
-[![Next.js 15](https://img.shields.io/badge/Next.js-15-000000.svg)](web/package.json)
+<p align="center">
+  <strong>Unified Out-of-Band Physical Infrastructure Security, Posture Intelligence &amp; Hardening Platform (20 Enterprise Hardware Vendors)</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rezool/blackwarden/actions/workflows/ci.yml"><img src="https://github.com/rezool/blackwarden/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/rezool/blackwarden/actions/workflows/security.yml"><img src="https://github.com/rezool/blackwarden/actions/workflows/security.yml/badge.svg" alt="DevSecOps Security" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB.svg" alt="Python 3.12+" /></a>
+  <a href="web/package.json"><img src="https://img.shields.io/badge/Next.js-15-000000.svg" alt="Next.js 15" /></a>
+</p>
 
 > **Your cloud and OS are locked down—your physical hardware management planes aren't.**
 >

@@ -15,7 +15,6 @@ import {
   ScrollText,
   Search,
   Settings,
-  Shield,
   ShieldCheck,
   Siren,
   Sun,
@@ -148,7 +147,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Brand Header */}
         <div className="flex h-20 items-center justify-between border-b border-border/60 px-6">
           <Link href="/" className="flex items-center gap-3">
-            <Shield className="h-5 w-5 text-primary" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-mark.png"
+              alt="Blackwarden"
+              className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_1px_6px_rgba(255,255,255,0.14)]"
+            />
             <span className="text-sm font-semibold tracking-wide text-foreground">Blackwarden</span>
           </Link>
           <button

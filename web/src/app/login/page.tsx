@@ -9,7 +9,6 @@ import {
   KeyRound,
   Lock,
   Moon,
-  Shield,
   ShieldCheck,
   Sun,
   UserPlus,
@@ -138,7 +137,12 @@ export default function LoginPage() {
       {/* Top Floating Bar */}
       <header className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between rounded-2xl border border-border/60 bg-card/70 px-6 shadow-sm backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <Shield className="h-5 w-5 text-primary" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-mark.png"
+            alt="Blackwarden"
+            className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_1px_6px_rgba(255,255,255,0.14)]"
+          />
           <div className="flex items-baseline gap-2.5">
             <span className="text-sm font-semibold tracking-wide text-foreground">Blackwarden</span>
             <span className="hidden font-mono text-[10px] uppercase tracking-widest text-muted-foreground sm:inline">
