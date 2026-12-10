@@ -342,6 +342,10 @@ class RemediationAsCodeGenerator:
             VendorType.JUNIPER: "Juniper Junos CLI",
             VendorType.NOKIA: "Nokia MD-CLI / SR Linux CLI",
             VendorType.EXTREME_NETWORKS: "Extreme Switch/Fabric Engine CLI",
+            VendorType.FORTINET: "FortiOS CLI",
+            VendorType.PALO_ALTO: "PAN-OS CLI",
+            VendorType.CHECK_POINT: "Check Point Gaia clish",
+            VendorType.F5: "F5 tmsh / F5OS RESTCONF",
         }.get(vendor, "redfishtool")
 
         lines = [
@@ -510,6 +514,35 @@ class RemediationAsCodeGenerator:
                 lines.append(
                     'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "nv set vrf mgmt && nv config diff"'
                 )
+            elif vendor == VendorType.FORTINET and f.rule_id == "SEC-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "config system interface; edit wan1; unset allowaccess; next; end"'
+                )
+            elif vendor == VendorType.FORTINET and f.rule_id == "SEC-002":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "config system admin; edit admin; set trusthost1 10.200.0.0 255.255.255.0; next; end"'
+                )
+            elif vendor == VendorType.PALO_ALTO and f.rule_id == "SEC-002":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure; set deviceconfig system permitted-ip 10.200.0.0/24; commit validate"'
+                )
+            elif vendor == VendorType.PALO_ALTO and f.rule_id == "SEC-003":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "configure; set deviceconfig high-availability interface ha1 encryption enabled yes; commit validate"'
+                )
+            elif vendor == VendorType.CHECK_POINT and f.rule_id == "SEC-002":
+                lines.append(
+                    "run_cmd ssh \"${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}\" \"clish -c 'add allowed-client host ipv4-address 10.200.0.10' -c 'save config'\""
+                )
+            elif vendor == VendorType.F5 and f.rule_id == "SEC-001":
+                lines.append(
+                    'run_cmd ssh "${BMC_CHANGE_ADMIN_USER}@${BMC_HOST}" "tmsh modify net self all allow-service none && tmsh save sys config"'
+                )
+            elif vendor == VendorType.F5 and f.rule_id == "SEC-005":
+                lines.append(
+                    "# Enable F5OS Secure LCD front-panel mode via RESTCONF:\n"
+                    'run_cmd redfishtool -r "${BMC_HOST}" -u "${BMC_CHANGE_ADMIN_USER}" -p "${BMC_CHANGE_ADMIN_PASS}" raw PATCH /restconf/data/openconfig-platform:components/component=platform/f5-platform:config --data \'{"lcd-mode": "secure"}\''
+                )
             else:
                 lines.append(f"# Review & apply via {tool_name}: {f.remediation_recommendation}")
         return "\n".join(lines) + "\n"
@@ -531,6 +564,10 @@ class RemediationAsCodeGenerator:
             VendorType.JUNIPER: f"ssh <ADMIN>@{management_address} 'configure; rollback 1; commit'",
             VendorType.ARISTA: f"ssh <ADMIN>@{management_address} 'configure replace flash:pre_hardening.cfg'",
             VendorType.NOKIA: f"ssh <ADMIN>@{management_address} 'enter candidate; load factory/checkpoint pre_hardening.json; commit now'",
+            VendorType.F5: f"ssh <ADMIN>@{management_address} 'tmsh load sys ucs pre_hardening.ucs no-license'",
+            VendorType.PALO_ALTO: f"ssh <ADMIN>@{management_address} 'configure; load config from pre_hardening.xml; commit'",
+            VendorType.FORTINET: f"Restore pre-change FortiOS backup file via execute restore config on {management_address}.",
+            VendorType.CHECK_POINT: f"Revert Gaia snapshot via clish 'set snapshot revert pre_hardening' on {management_address}.",
             VendorType.IBM: f"Restore pre-change Redfish JSON snapshot or revert HMC mode via chhmc on {management_address}.",
         }.get(
             vendor,

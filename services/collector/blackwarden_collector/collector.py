@@ -14,6 +14,7 @@ from blackwarden_collector.config import (
     TargetSpec,
 )
 from blackwarden_collector.profiles import resolve_oem_profile
+from blackwarden_collector.profiles.appliances import resolve_appliance_rest_normalizer
 from blackwarden_collector.profiles.network import resolve_network_rest_normalizer
 from blackwarden_collector.profiles.storage import (
     BaseVendorRestNormalizer,
@@ -144,6 +145,8 @@ class EdgeCollector:
                 rest_normalizer = resolve_storage_rest_normalizer(target.vendor_hint)
             elif target.asset_domain == AssetDomain.NETWORK_FABRIC:
                 rest_normalizer = resolve_network_rest_normalizer(target.vendor_hint)
+            elif target.asset_domain == AssetDomain.SECURITY_ADC:
+                rest_normalizer = resolve_appliance_rest_normalizer(target.vendor_hint)
             if rest_normalizer is None:
                 raise ValueError(
                     f"No REST normalizer registered for domain={target.asset_domain.value}, "
