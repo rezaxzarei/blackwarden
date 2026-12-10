@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from blackwarden_control.api.schemas import (
     CurrentUserResponse,
     IngestionSummaryResponse,
     LoginRequest,
+    RegistryProfileResponse,
     RemediationGenerateRequest,
     ServerSummaryResponse,
     SyslogIngestRequest,
@@ -39,8 +41,9 @@ from blackwarden_control.security import (
     SlidingWindowRateLimiter,
 )
 from blackwarden_control.service import BundleVerificationError, ControlPlaneService
-from blackwarden_core.enums import OutlierCategory, Severity
+from blackwarden_core.enums import AssetDomain, OutlierCategory, Severity
 from blackwarden_core.findings import SignedSnapshotBundle
+from blackwarden_core.registry import CompatibilityRegistry
 
 
 def create_app(
@@ -347,6 +350,8 @@ def create_app(
                 hostname=s.hostname,
                 enclave_name=s.enclave_name,
                 vendor=s.vendor,
+                asset_domain=s.asset_domain,
+                device_role=s.device_role,
                 hardware_generation=s.hardware_generation,
                 server_model=s.server_model,
                 firmware_version=s.firmware_version,
@@ -373,6 +378,8 @@ def create_app(
             hostname=s.hostname,
             enclave_name=s.enclave_name,
             vendor=s.vendor,
+            asset_domain=s.asset_domain,
+            device_role=s.device_role,
             hardware_generation=s.hardware_generation,
             server_model=s.server_model,
             firmware_version=s.firmware_version,
@@ -509,5 +516,43 @@ def create_app(
         principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
     ) -> list[dict[str, Any]]:
         return [p.model_dump(mode="json") for p in svc.list_remediation_plans(principal)]
+
+    @app.get("/api/v1/registry", response_model=list[RegistryProfileResponse])
+    async def list_hardware_registry(
+        domain: AssetDomain | None = None,
+        principal: AuthPrincipal = Depends(get_current_principal),  # noqa: B008
+    ) -> list[RegistryProfileResponse]:
+        _ = principal
+        registry_dir = Path(__file__).resolve().parents[4] / "registry" / "vendors"
+        if not registry_dir.is_dir():
+            return []
+        registry = CompatibilityRegistry.from_directory(registry_dir)
+        profiles = registry.list_by_domain(domain) if domain is not None else registry.profiles
+        items: list[RegistryProfileResponse] = []
+        for prof in profiles:
+            primary = prof.firmware_branches[0]
+            protocols = sorted(
+                {proto.value for br in prof.firmware_branches for proto in br.supported_protocols}
+            )
+            features = sorted(
+                {feat for br in prof.firmware_branches for feat in br.available_security_features}
+            )
+            items.append(
+                RegistryProfileResponse(
+                    profile_id=prof.profile_id,
+                    manufacturer=prof.manufacturer,
+                    vendor=prof.vendor.value,
+                    asset_domain=prof.asset_domain.value,
+                    product_family=prof.product_family,
+                    hardware_generation=prof.hardware_generation,
+                    default_compatibility_tier=prof.default_compatibility_tier.value,
+                    verification_status=primary.verification_status.value,
+                    end_of_life=all(br.end_of_life for br in prof.firmware_branches),
+                    supported_protocols=protocols,
+                    available_security_features=features,
+                    advisory_sources=[a.model_dump(mode="json") for a in prof.advisory_sources],
+                )
+            )
+        return items
 
     return app

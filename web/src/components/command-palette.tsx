@@ -26,6 +26,13 @@ const ROUTE_ITEMS: PaletteItem[] = [
     href: "/inventory",
   },
   {
+    id: "r-mat",
+    group: "Navigate",
+    label: "20-Vendor Hardware Hardening Matrix",
+    meta: "/matrix",
+    href: "/matrix",
+  },
+  {
     id: "r-find",
     group: "Navigate",
     label: "Findings & Firmware Lifecycle",

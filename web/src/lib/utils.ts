@@ -1,8 +1,21 @@
-import type { CompatibilityTier, SecurityFinding, Severity, VendorType } from "@/lib/types";
+import type {
+  AssetDomain,
+  CompatibilityTier,
+  SecurityFinding,
+  Severity,
+  VendorType,
+} from "@/lib/types";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
 }
+
+export const DOMAIN_LABELS: Record<AssetDomain, string> = {
+  compute_bmc: "Compute / Ring -3",
+  storage_san: "Storage & SAN",
+  network_fabric: "Network Fabric",
+  security_adc: "Firewalls & ADCs",
+};
 
 export const VENDOR_LABELS: Record<VendorType, string> = {
   hpe_ilo: "HPE iLO",
@@ -11,6 +24,25 @@ export const VENDOR_LABELS: Record<VendorType, string> = {
   openbmc: "OpenBMC",
   generic_redfish: "Generic Redfish",
   legacy_ipmi: "Legacy IPMI",
+  dell_infra: "Dell Technologies",
+  hpe_infra: "HPE Infrastructure",
+  cisco: "Cisco",
+  lenovo: "Lenovo",
+  arista: "Arista Networks",
+  nvidia: "NVIDIA",
+  juniper: "Juniper Networks",
+  huawei: "Huawei",
+  ibm: "IBM",
+  netapp: "NetApp",
+  pure_storage: "Pure Storage",
+  fortinet: "Fortinet",
+  palo_alto: "Palo Alto Networks",
+  broadcom_brocade: "Broadcom / Brocade",
+  nokia: "Nokia",
+  check_point: "Check Point",
+  extreme_networks: "Extreme Networks",
+  f5: "F5",
+  seagate: "Seagate",
   unknown: "Unknown",
 };
 

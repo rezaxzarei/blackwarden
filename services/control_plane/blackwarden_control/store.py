@@ -68,6 +68,8 @@ class ServerRecord:
     server_model: str | None
     firmware_version: str
     compatibility_tier: str
+    asset_domain: str = "compute_bmc"
+    device_role: str | None = None
     latest_risk_score: float | None = None
     is_synthetic_demo: bool = False
     last_assessed_at: datetime | None = None
@@ -207,6 +209,8 @@ class InMemoryControlPlaneStore:
                 srv.hostname = posture.identity.hostname
                 srv.enclave_name = posture.identity.enclave_name
                 srv.vendor = posture.identity.vendor.value
+                srv.asset_domain = posture.identity.asset_domain.value
+                srv.device_role = posture.identity.device_role
                 srv.hardware_generation = posture.identity.hardware_generation
                 srv.server_model = posture.identity.server_model
                 srv.firmware_version = posture.identity.firmware_version
@@ -222,6 +226,8 @@ class InMemoryControlPlaneStore:
             hostname=posture.identity.hostname,
             enclave_name=posture.identity.enclave_name,
             vendor=posture.identity.vendor.value,
+            asset_domain=posture.identity.asset_domain.value,
+            device_role=posture.identity.device_role,
             hardware_generation=posture.identity.hardware_generation,
             server_model=posture.identity.server_model,
             firmware_version=posture.identity.firmware_version,

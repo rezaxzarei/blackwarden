@@ -2,6 +2,12 @@
  * Strict TypeScript contracts mirroring `blackwarden_core` and Control Plane v1 REST APIs.
  */
 
+export type AssetDomain =
+  | "compute_bmc"
+  | "storage_san"
+  | "network_fabric"
+  | "security_adc";
+
 export type VendorType =
   | "hpe_ilo"
   | "dell_idrac"
@@ -9,6 +15,25 @@ export type VendorType =
   | "openbmc"
   | "generic_redfish"
   | "legacy_ipmi"
+  | "dell_infra"
+  | "hpe_infra"
+  | "cisco"
+  | "lenovo"
+  | "arista"
+  | "nvidia"
+  | "juniper"
+  | "huawei"
+  | "ibm"
+  | "netapp"
+  | "pure_storage"
+  | "fortinet"
+  | "palo_alto"
+  | "broadcom_brocade"
+  | "nokia"
+  | "check_point"
+  | "extreme_networks"
+  | "f5"
+  | "seagate"
   | "unknown";
 
 export type CompatibilityTier =
@@ -43,6 +68,23 @@ export type RemediationFormat =
   | "hpe_ilorest_script"
   | "dell_racadm_script"
   | "supermicro_sum_script"
+  | "lenovo_onecli_script"
+  | "nvidia_nvue_cli"
+  | "ibm_hmc_cli"
+  | "ontap_cli_script"
+  | "pure_cli_script"
+  | "brocade_fos_cli"
+  | "seagate_cli_script"
+  | "cisco_cli_diff"
+  | "arista_eos_cli"
+  | "junos_set_commands"
+  | "nokia_mdcli"
+  | "huawei_vrp_cli"
+  | "extreme_cli_script"
+  | "fortios_cli_script"
+  | "panos_set_commands"
+  | "checkpoint_clish_script"
+  | "f5_tmsh_script"
   | "manual_runbook";
 
 export type TlsPolicy =
@@ -131,6 +173,8 @@ export interface ServerSummary {
   hostname: string | null;
   enclave_name: string;
   vendor: VendorType;
+  asset_domain?: AssetDomain;
+  device_role?: string | null;
   hardware_generation: string;
   server_model: string | null;
   firmware_version: string;
@@ -141,6 +185,28 @@ export interface ServerSummary {
   pinned_cert_sha256?: string | null;
   firmware_eol?: boolean;
   posture_highlights?: ServerPostureHighlights;
+}
+
+export interface RegistryAdvisorySource {
+  name: string;
+  feed_type: string;
+  reference_url: string;
+  cpe_prefix?: string | null;
+}
+
+export interface RegistryProfile {
+  profile_id: string;
+  manufacturer: string;
+  vendor: VendorType;
+  asset_domain: AssetDomain;
+  product_family: string;
+  hardware_generation: string;
+  default_compatibility_tier: CompatibilityTier;
+  verification_status: string;
+  end_of_life: boolean;
+  supported_protocols: string[];
+  available_security_features: string[];
+  advisory_sources: RegistryAdvisorySource[];
 }
 
 export interface SecurityFinding {

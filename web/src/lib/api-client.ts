@@ -3,6 +3,7 @@
  */
 
 import type {
+  AssetDomain,
   AuditEvent,
   BootstrapPayload,
   BootstrapResponse,
@@ -14,6 +15,7 @@ import type {
   FrameworkComplianceReport,
   LoginPayload,
   MlOutlierReport,
+  RegistryProfile,
   RemediationFormat,
   RemediationPlan,
   SecurityFinding,
@@ -213,6 +215,11 @@ export class BlackwardenApiClient {
 
   async listAuditLogs(): Promise<AuditEvent[]> {
     return this.request<AuditEvent[]>("/api/v1/audit-logs");
+  }
+
+  async listRegistry(domain?: AssetDomain): Promise<RegistryProfile[]> {
+    const qs = domain ? `?domain=${encodeURIComponent(domain)}` : "";
+    return this.request<RegistryProfile[]>(`/api/v1/registry${qs}`);
   }
 }
 

@@ -18,8 +18,8 @@ import { BladeInspectorDrawer } from "@/components/blade-drawer";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { LedDot, SeverityBadge, SignalTypeBadge } from "@/components/ui/badge";
 import { createBlackwardenClient } from "@/lib/api-client";
-import { VENDOR_LABELS } from "@/lib/utils";
-import type { ServerSummary, VendorType } from "@/lib/types";
+import { DOMAIN_LABELS, VENDOR_LABELS } from "@/lib/utils";
+import type { AssetDomain, ServerSummary, VendorType } from "@/lib/types";
 
 function inferBladeHeight(server: ServerSummary): string {
   const model = (server.server_model ?? "").toLowerCase();
@@ -35,6 +35,7 @@ export default function ExecutiveOverviewPage() {
     [apiBaseUrl, accessToken]
   );
   const [selectedBlade, setSelectedBlade] = useState<ServerSummary | null>(null);
+  const [domainFilter, setDomainFilter] = useState<AssetDomain | "all">("all");
 
   const { data: overview } = useQuery({
     queryKey: ["overview", apiBaseUrl, accessToken],
@@ -65,12 +66,14 @@ export default function ExecutiveOverviewPage() {
   const enclaves = useMemo(() => {
     const map = new Map<string, ServerSummary[]>();
     for (const srv of servers) {
+      const dom = srv.asset_domain ?? "compute_bmc";
+      if (domainFilter !== "all" && dom !== domainFilter) continue;
       const list = map.get(srv.enclave_name) ?? [];
       list.push(srv);
       map.set(srv.enclave_name, list);
     }
     return Array.from(map.entries());
-  }, [servers]);
+  }, [servers, domainFilter]);
 
   const riskAxes = useMemo(() => {
     const countByPrefix = (prefixes: string[]) =>
@@ -170,24 +173,56 @@ export default function ExecutiveOverviewPage() {
               </Link>
             }
           />
+          <div className="flex flex-wrap gap-1.5 border-b border-border bg-surface-elevated/30 px-4 py-2">
+            {(
+              [
+                ["all", "All Hardware"],
+                ["compute_bmc", "Compute / Ring -3"],
+                ["storage_san", "Storage & SAN"],
+                ["network_fabric", "Network Fabric"],
+                ["security_adc", "Firewalls & ADCs"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setDomainFilter(id)}
+                className={`rounded-[3px] border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors ${
+                  domainFilter === id
+                    ? "border-accent bg-accent/15 text-accent"
+                    : "border-border bg-surface text-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="rack-grid-bg space-y-4 p-4">
             {enclaves.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-border-strong bg-surface/90 px-6 py-12 text-center">
                 <Server className="h-8 w-8 text-accent/70" />
                 <h3 className="mt-3 font-mono text-sm font-semibold text-foreground">
-                  No Management Controllers Registered
+                  No Physical Devices Registered
                 </h3>
                 <p className="mt-1.5 max-w-md text-xs text-muted">
-                  Provision an OOB Edge Collector or import a signed air-gapped snapshot bundle from
-                  Fleet Inventory to begin evaluating HPE iLO, Dell iDRAC, Supermicro, and Redfish
-                  posture.
+                  Provision an Edge Collector or import a signed air-gapped snapshot bundle from
+                  Fleet Inventory to harden Compute BMCs, Storage Arrays, Core Switches, and
+                  Firewalls across all 20 supported vendors.
                 </p>
-                <Link
-                  href="/inventory"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-[4px] bg-accent px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-[0.06em] text-black hover:opacity-90"
-                >
-                  Open Fleet Inventory <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/inventory"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-accent px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-[0.06em] text-black hover:opacity-90"
+                  >
+                    Open Fleet Inventory <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    href="/matrix"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-surface-elevated px-3.5 py-2 font-mono text-xs font-semibold text-foreground hover:border-border-strong"
+                  >
+                    View 20-Vendor Matrix
+                  </Link>
+                </div>
               </div>
             ) : (
               enclaves.map(([enclaveName, blades]) => {
@@ -237,6 +272,7 @@ export default function ExecutiveOverviewPage() {
                                   </span>
                                 </div>
                                 <div className="mt-0.5 font-mono text-[10px] text-muted">
+                                  {DOMAIN_LABELS[blade.asset_domain ?? "compute_bmc"]} ·{" "}
                                   {VENDOR_LABELS[blade.vendor]} {blade.hardware_generation} · FW{" "}
                                   {blade.firmware_version}
                                   {blade.firmware_eol && (

@@ -114,6 +114,8 @@ class ServerSummaryResponse(ApiSchema):
     hostname: str | None
     enclave_name: str
     vendor: str
+    asset_domain: str = "compute_bmc"
+    device_role: str | None = None
     hardware_generation: str
     server_model: str | None
     firmware_version: str
@@ -121,6 +123,21 @@ class ServerSummaryResponse(ApiSchema):
     latest_risk_score: float | None
     is_synthetic_demo: bool
     last_assessed_at: datetime | None
+
+
+class RegistryProfileResponse(ApiSchema):
+    profile_id: str
+    manufacturer: str
+    vendor: str
+    asset_domain: str
+    product_family: str
+    hardware_generation: str
+    default_compatibility_tier: str
+    verification_status: str
+    end_of_life: bool
+    supported_protocols: list[str]
+    available_security_features: list[str]
+    advisory_sources: list[dict[str, Any]]
 
 
 class IngestionSummaryResponse(ApiSchema):

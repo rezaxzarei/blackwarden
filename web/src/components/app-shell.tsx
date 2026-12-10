@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Cpu,
   FileText,
   GitCompare,
   LayoutDashboard,
@@ -30,6 +31,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/", label: "Executive Command", icon: LayoutDashboard },
       { href: "/inventory", label: "Fleet Inventory", icon: Server },
+      { href: "/matrix", label: "20-Vendor Matrix", icon: Cpu },
       { href: "/findings", label: "Findings & Firmware", icon: ShieldAlert },
     ],
   },

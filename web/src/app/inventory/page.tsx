@@ -9,8 +9,8 @@ import { BladeInspectorDrawer } from "@/components/blade-drawer";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { CompatibilityBadge, LedDot } from "@/components/ui/badge";
 import { ApiError, createBlackwardenClient } from "@/lib/api-client";
-import { formatRelativeDate, VENDOR_LABELS } from "@/lib/utils";
-import type { CompatibilityTier, ServerSummary, VendorType } from "@/lib/types";
+import { DOMAIN_LABELS, formatRelativeDate, VENDOR_LABELS } from "@/lib/utils";
+import type { AssetDomain, CompatibilityTier, ServerSummary, VendorType } from "@/lib/types";
 
 export default function FleetInventoryPage() {
   const queryClient = useQueryClient();
@@ -21,6 +21,7 @@ export default function FleetInventoryPage() {
   );
 
   const [query, setQuery] = useState("");
+  const [domainFilter, setDomainFilter] = useState<string>("all");
   const [vendorFilter, setVendorFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [sortDesc, setSortDesc] = useState<boolean>(true);
@@ -81,6 +82,8 @@ export default function FleetInventoryPage() {
     const q = query.trim().toLowerCase();
     return servers
       .filter((s) => {
+        if (domainFilter !== "all" && (s.asset_domain ?? "compute_bmc") !== domainFilter)
+          return false;
         if (vendorFilter !== "all" && s.vendor !== vendorFilter) return false;
         if (tierFilter !== "all" && s.compatibility_tier !== tierFilter) return false;
         if (!q) return true;
@@ -95,7 +98,7 @@ export default function FleetInventoryPage() {
         const diff = (a.latest_risk_score ?? 0) - (b.latest_risk_score ?? 0);
         return sortDesc ? -diff : diff;
       });
-  }, [servers, query, vendorFilter, tierFilter, sortDesc]);
+  }, [servers, query, domainFilter, vendorFilter, tierFilter, sortDesc]);
 
   const handleAirGapFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -273,6 +276,19 @@ export default function FleetInventoryPage() {
                   className="rounded-[4px] border border-border bg-surface-elevated py-1 pl-8 pr-2.5 font-mono text-xs text-foreground placeholder:text-muted"
                 />
               </div>
+              <select
+                value={domainFilter}
+                onChange={(e) => setDomainFilter(e.target.value)}
+                aria-label="Filter by hardware domain"
+                className="rounded-[4px] border border-border bg-surface-elevated px-2 py-1 font-mono text-xs text-foreground"
+              >
+                <option value="all">All Domains</option>
+                {(Object.keys(DOMAIN_LABELS) as AssetDomain[]).map((d) => (
+                  <option key={d} value={d}>
+                    {DOMAIN_LABELS[d]}
+                  </option>
+                ))}
+              </select>
               <select
                 value={vendorFilter}
                 onChange={(e) => setVendorFilter(e.target.value)}

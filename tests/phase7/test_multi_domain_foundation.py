@@ -203,3 +203,37 @@ def test_policy_engine_has_47_rules_and_evaluates_all_3_new_domains() -> None:
     assert sec_risk.overall_score >= 20.0
     assert sec_risk.network_exposure_risk.score >= 45.0
     assert sec_risk.authentication_risk.score >= 25.0
+
+
+def test_fastapi_registry_endpoint_returns_all_20_vendors_and_domain_filters() -> None:
+    from blackwarden_control.api.app import create_app
+    from fastapi.testclient import TestClient
+
+    app = create_app()
+    client = TestClient(app)
+
+    boot = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "organization_name": "Matrix Test Org",
+            "organization_slug": "matrix-test",
+            "admin_email": "admin@matrix.local",
+            "admin_password": "StrongPassword123!",
+            "admin_full_name": "Admin User",
+        },
+    )
+    assert boot.status_code == 201
+    token = boot.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    all_resp = client.get("/api/v1/registry", headers=headers)
+    assert all_resp.status_code == 200
+    items = all_resp.json()
+    manufacturers = {item["manufacturer"] for item in items}
+    assert EXPECTED_20_MANUFACTURERS.issubset(manufacturers)
+
+    sec_resp = client.get("/api/v1/registry?domain=security_adc", headers=headers)
+    assert sec_resp.status_code == 200
+    sec_items = sec_resp.json()
+    assert len(sec_items) >= 5
+    assert all(item["asset_domain"] == "security_adc" for item in sec_items)

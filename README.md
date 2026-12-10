@@ -1,6 +1,6 @@
 # Blackwarden
 
-**Out-of-Band Bare-Metal Security Posture, Intelligence & Hardening Platform**
+**Unified Out-of-Band Physical Infrastructure Security, Posture Intelligence & Hardening Platform (20 Enterprise Hardware Vendors)**
 
 [![CI](https://github.com/rezool/blackwarden/actions/workflows/ci.yml/badge.svg)](https://github.com/rezool/blackwarden/actions/workflows/ci.yml)
 [![DevSecOps Security](https://github.com/rezool/blackwarden/actions/workflows/security.yml/badge.svg)](https://github.com/rezool/blackwarden/actions/workflows/security.yml)
@@ -8,9 +8,9 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](pyproject.toml)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000.svg)](web/package.json)
 
-> **Your cloud and OS are locked down—your Ring -3 BMCs aren't.**
+> **Your cloud and OS are locked down—your physical hardware management planes aren't.**
 >
-> **Blackwarden** assesses, monitors, and hardens out-of-band (OOB) server management controllers (**HPE iLO**, **Dell iDRAC**, **Supermicro BMC**, **OpenBMC**, generic DMTF Redfish, and legacy IPMI) without bridging isolated OOB VLANs to the internet, without storing BMC credentials in the web tier, and without ever mutating production hardware automatically.
+> **Blackwarden** assesses, monitors, and hardens physical enterprise infrastructure across **20 major hardware vendors** and **4 infrastructure domains**—**Compute & Ring -3 BMCs** (Dell iDRAC, HPE iLO, Lenovo XCC, Supermicro, Cisco UCS CIMC, NVIDIA DGX/BlueField DPU, Huawei iBMC, IBM Power eBMC/HMC, OpenBMC), **Enterprise Storage & SAN Fabrics** (NetApp ONTAP, Pure Storage Purity SafeMode, Broadcom Brocade FOS, Seagate Exos CORVAULT, IBM FlashSystem, Dell PowerStore, HPE Alletra, Huawei OceanStor), **Core Network Switching & Routing** (Cisco IOS-XE/NX-OS, Arista EOS, Juniper Junos, Nokia SR OS/SR Linux, Extreme EXOS/VOSS, Huawei CloudEngine, Dell OS10, HPE Aruba AOS-CX, NVIDIA Cumulus/Spectrum-X), and **Security Appliances & Hardware ADCs** (Fortinet FortiGate, Palo Alto PAN-OS, Check Point Gaia, F5 BIG-IP TMOS/F5OS, Cisco FTD, Juniper SRX)—without bridging isolated OOB VLANs to the internet, without storing hardware credentials in the web tier, and without ever mutating production hardware automatically.
 
 ![Blackwarden — Ring -3 Out-of-Band Security Console](docs/assets/dashboard-preview.png)
 
@@ -25,10 +25,9 @@ Blackwarden is architected specifically for real bare-metal data centers:
 - **OOB-Safe Two-Tier Topology ([docs/architecture.md](docs/architecture.md)):** Stateless **Edge Collectors** (`blackwarden_collector`) run inside isolated OOB management VLANs with **zero inbound ports**, shipping signed snapshots via outbound-only HTTPS/mTLS or **air-gapped JSON bundles** to a self-hosted PostgreSQL Control Plane (optional Neon PostgreSQL supported).
 - **Zero Tier-0 BMC Credentials in the Control Plane ([docs/threat-model.md](docs/threat-model.md)):** The Control Plane database intentionally has **zero BMC password or private-key columns**. Collectors use least-privilege `ReadOnly` Redfish / `USER` IPMI accounts resolved locally via env, Vault/KMS, or mTLS.
 - **Session-Safe & Enterprise-TLS Native:** Enforces strict SSRF/CIDR allowlists (blocking cloud metadata & link-local ranges), **Custom Corporate PKI CA Trust Stores**, and auditable **TOFU SHA-256 leaf pinning** for factory self-signed BMCs. Protects fragile embedded ARM BMCs with **per-target concurrency = 1**, circuit breakers, and guaranteed Redfish session teardown.
-- **32-Rule Policy-as-Code Engine (Vendor-Agnostic):** Normalizes HPE iLO, Dell iDRAC, Supermicro, and OpenBMC telemetry into one strict Pydantic v2 `CanonicalBmcPosture` schema and audits **IPMI Cipher Suite 0 (CVE-2013-4786)**, **Ring -3 Host-to-BMC pivots (KCS / OS-to-BMC USB NIC)**, **Silicon Root of Trust / Dell System Lockdown**, plaintext LDAP, expired/weak TLS, EOL firmware, and collector least-privilege self-hygiene.
-- **Deterministic Core + Explainable Peer-Group Analytics:** Risk scoring, baseline/snapshot drift, and **NIST SP 800-53 / CIS v8 / DISA STIG** compliance are 100% deterministic. Unsupervised `IsolationForest` + `LOF` peer-group outlier detection and RFC 5424 syslog behavioral burst analytics are cleanly separated from deterministic findings and never mislabeled as confirmed compromises.
-- **Remediation-as-Code First:** Generates parameterized, dry-run-ready **Ansible playbooks**, vendor CLI scripts (`ilorest`, `racadm`, `sum`, `redfishtool`), and Redfish `PATCH` diffs with pre-change backup and rollback guidance.
-- **Enterprise SOC Console & RBAC (`web/`):** Next.js 15 + TypeScript + Tailwind CSS + Recharts + TanStack Query featuring **Argon2id + HS256 JWT login & first-run organization bootstrap (`/login`)**, **Admin User Management & RBAC provisioning (`/users`)**, interactive bare-metal Rack Elevation, dark/light themes, SHA-256 hash-chained audit logs, and SARIF 2.1.0 / OWASP-safe CSV / JSON exports.
+- **47-Rule Multi-Domain Policy-as-Code Engine (20 Enterprise Vendors):** Normalizes all 4 physical infrastructure domains into `CanonicalHardwarePosture` v2 and audits **Ring -3 BMC/DPU pivots** (IPMI Cipher Suite 0, KCS/USB-NIC, BlueField Zero-Trust Restricted Mode, Silicon RoT), **Storage anti-ransomware resilience** (Pure SafeMode, NetApp SnapLock/MAV, KMIP, FC SAN Zoning/DH-CHAP), **Core Network control planes** (CoPP/CPM/lo0 filters, Mgmt VRF, BGP/OSPF auth, gNMI mTLS), and **Firewall/ADC isolation** (F5 Self-IP Port Lockdown & Secure LCD, FortiOS WAN `allowaccess`, PAN-OS Permitted IPs, HA link encryption).
+- **Remediation-as-Code First:** Generates parameterized, dry-run-ready **Ansible playbooks**, Redfish `PATCH` diffs, and native vendor CLI scripts (`ilorest`, `racadm`, `OneCli`, `sum`, `chhmc`, ONTAP/Pure/Brocade FOS CLI, Cisco/Arista/Junos/Nokia MD-CLI/Extreme/NVUE CLI, FortiOS/PAN-OS/`clish`/`tmsh`) with pre-change backup and rollback guidance.
+- **Enterprise SOC Console & RBAC (`web/`):** Next.js 15 + TypeScript + Tailwind CSS + Recharts + TanStack Query featuring **Argon2id + HS256 JWT login & first-run organization bootstrap (`/login`)**, **Admin User Management & RBAC provisioning (`/users`)**, **20-Vendor Hardware Hardening Matrix (`/matrix`)**, multi-domain Rack Elevation, dark/light themes, SHA-256 hash-chained audit logs, and SARIF 2.1.0 / OWASP-safe CSV / JSON exports.
 
 ---
 
